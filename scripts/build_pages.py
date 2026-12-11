@@ -1,0 +1,43 @@
+"""Build the static site with only the browser app, pricing code and public runtime."""
+import argparse
+import json
+import shutil
+import zipfile
+from pathlib import Path
+
+from jlcq import params
+
+SRC = Path(__file__).resolve().parents[1] / "src/jlcq"
+WEB = SRC / "web"
+
+
+def build(dest: Path, runtime: Path):
+    if json.loads((runtime / "package.json").read_text())["version"] != "0.27.7":
+        raise ValueError("Use pyodide@0.27.7")
+    dest.mkdir(exist_ok=True, parents=True)
+    (dest / ".nojekyll").touch()
+    (dest / "runtime").mkdir(exist_ok=True)
+    for name in ("pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"):
+        shutil.copyfile(runtime / name, dest / "runtime" / name)
+    shutil.copyfile(WEB / "LICENSE-pyodide.txt", dest / "runtime/LICENSE.txt")
+    (dest / "runtime/SOURCE.txt").write_text("Pyodide 0.27.7, MPL-2.0. Source: https://github.com/pyodide/pyodide/tree/0.27.7\n")
+    for name in ("app.js", "style.css", "browser.js", "engine-worker.js"):
+        shutil.copyfile(WEB / name, dest / name)
+    html = (WEB / "index.html").read_text().replace("<!-- browser runtime -->", '<script src="browser.js"></script>')
+    html = html.replace("Local workspace", "In-browser workspace").replace(
+        "Component prices come from the local parts cache or the BOM.",
+        "Include a unit_price column in the BOM. This site cannot read the CLI parts cache. Missing prices give a partial total.")
+    (dest / "index.html").write_text(html)
+    with zipfile.ZipFile(dest / "engine.zip", "w", compression=zipfile.ZIP_DEFLATED) as z:
+        for module in ("__init__", "jobs", "model", "web", "bom", "parts", "pads", "placements", "detect", "gerbers"):
+            z.write(SRC / (module + ".py"), "jlcq/" + module + ".py")
+        z.write(WEB / "browser_engine.py", "browser_engine.py")
+        z.writestr("rates.json", json.dumps(params.plain(params.load())))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("output", type=Path)
+    parser.add_argument("runtime", type=Path, help="path to node_modules/pyodide")
+    args = parser.parse_args()
+    build(args.output, args.runtime)

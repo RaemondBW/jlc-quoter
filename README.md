@@ -17,6 +17,42 @@ uv run jlcq detect board.kicad_pcb -q 10                   # read the PCB option
 uv run jlcq detect gerbers.zip                             # ... or off the gerbers
 ```
 
+## Interactive quote builder
+
+Run `uv run jlcq web` and open [the local workspace](http://127.0.0.1:8765).
+Use `--port` to choose a different port. The server only accepts local connections.
+The example uses manual inputs. Import a Gerber ZIP or KiCad board and optional
+BOM and placements to replace it. The local app uses cached prices without
+network lookups. Stop the server with Ctrl+C to remove temporary uploads.
+
+- Choose PCB only or PCB + Assembly. For manual assembly, enter the component
+  cost **per board**. BOM prices use the actual purchase quantity and price breaks.
+- Click an option name with a chevron to compare full order totals and assembly
+  tiers for each selection. The impact column compares one setting with its
+  default while keeping the other settings fixed. Impacts can overlap.
+- Expand cost categories to see the underlying charges and BOM purchases.
+  Select another quantity to reprice the order. Export CSV saves the current
+  settings, fees, component lines and warnings.
+
+### Static build for GitHub Pages
+
+The static build runs the same Python engine in a WebAssembly worker. It does
+not need an application server. All runtime files are bundled with the site.
+Imported files stay in the browser's memory. Reload the page to clear them.
+The browser cannot read the CLI cache. Supply a BOM with `unit_price`, or the
+quote will show a partial total. Library type, mount and other BOM fields
+can be included explicitly for more accurate assembly pricing.
+
+Build into a fresh directory and publish only that directory as the site root.
+The archive includes the pricing engine and rates. The build excludes local
+parts, quote history, project files and credentials.
+
+```sh
+runtime=$(mktemp -d)
+npm install --prefix "$runtime" --ignore-scripts pyodide@0.27.7
+uv run python scripts/build_pages.py "$runtime/site" "$runtime/node_modules/pyodide"
+```
+
 ## Quote from production files
 
 ```sh

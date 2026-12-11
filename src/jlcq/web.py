@@ -1,0 +1,244 @@
+"""Loopback-only quote workspace. Quotes share the CLI's model and offline parts cache."""
+import base64
+import json
+import math
+import secrets
+import tempfile
+import zipfile
+from dataclasses import asdict
+from pathlib import Path
+
+from .jobs import _job_quotes
+from .detect import detect, pcb_fields
+from .model import PcbSpec, PcbaSpec
+from .parts import PartDB
+
+STATIC = Path(__file__).with_name("web")
+LIMIT = 32 * 1024 * 1024
+SAMPLE = dict(smt_joints=124, tht_joints=4, unique_basic=8, unique_extended=3)
+ASSEMBLY = ("tier", "sides", "stencil_sides", "smt_joints", "tht_joints", "extra_smt_joints",
+            "extra_tht_joints", "pre_reflow_joints", "unique_basic", "unique_extended",
+            "unique_preferred", "parts_cost", "xray_components", "confirm_placement",
+            "nitrogen", "flex", "edge_rails")
+
+
+def schema(params):
+    pcb = asdict(PcbSpec())
+    pcba = {k: v for k, v in asdict(PcbaSpec()).items() if k in ASSEMBLY}
+    pcba.update(tier="auto", edge_rails=False)
+    pcb["auto_confirm_file"] = None
+    choices = {k: list(v) for k, v in params["pcb"]["options"].items() if k != "flags"}
+    for key in ("thickness", "outer_copper_oz", "inner_copper_oz", "outline_tolerance"):
+        choices[key] = list(map(float, choices[key]))
+    choices.update(layers=list(map(int, params["pcb"]["layers"])), min_via=[None, *choices["min_via"]],
+                   impedance_tolerance=[20, 10], countersink=[None, 90, 135],
+                   panel=["none", "jlc", "customer"], rails=["none", "x", "y", "both"],
+                   auto_confirm_file=[None, True, False], flying_probe=[None, True, False], nitrogen=[None, True, False],
+                   tier=["auto", "economic", "standard"], sides=[1, 2], stencil_sides=[None, 1, 2],
+                   base_material=["fr4"])
+    return dict(pcb=pcb, pcba=pcba, choices=choices, sample=SAMPLE)
+
+
+class Workspace:
+    def __init__(self, root, params):
+        self.root, self.params = root, params
+        self.schema = schema(params)
+        self.files, self.cache = {}, {}
+        self.db = PartDB(offline=True)
+
+    def upload(self, data):
+        files = {}
+        folder = self.root / secrets.token_hex(16)
+        folder.mkdir()
+        for key, name in dict(gerbers="board.zip", design="board.kicad_pcb", bom="bom.csv", cpl="cpl.csv").items():
+            if data.get(key):
+                path = folder / name
+                path.write_bytes(base64.b64decode(data[key], validate=True))
+                files[key] = name
+        if "cpl" in files and "bom" not in files:
+            raise ValueError("Include a BOM with the placement file.")
+        if not files:
+            raise ValueError("Choose production files first.")
+        if "gerbers" in files:
+            with zipfile.ZipFile(folder / files["gerbers"]) as z:
+                if len(z.filelist) > 500 or sum(i.file_size for i in z.filelist) > 4 * LIMIT:
+                    raise ValueError("Uncompressed Gerbers exceed 128 MB or 500 entries.")
+        sources = [folder / files[k] for k in ("design", "gerbers") if k in files]
+        pcb, warnings = {}, []
+        if sources:
+            report = detect(sources)
+            pcb = pcb_fields(report)
+            if "size" not in pcb:
+                raise ValueError("No board size detected. Include the outline.")
+            pcb["width_mm"], pcb["height_mm"] = map(float, pcb.pop("size").split("x"))
+            if "bom" in files and any(f.key == "finish" and f.source == "default" for f in report.findings):
+                pcb["finish"] = "hasl_lead_free"
+            if "bom" in files and pcb.get("panel") == "customer":
+                pcb.update(panel_x=1, panel_y=1)
+                warnings.append("Assuming the BOM covers the entire customer panel. Quantity counts panels.")
+            warnings.extend(report.warnings)
+            warnings.append("Defaults for missing fields: " + ", ".join(
+                f.key.replace("_", " ") for f in report.findings if f.source == "default"))
+        elif "bom" in files:
+            warnings.append("BOM only. Check the board dimensions and fabrication settings.")
+            pcb["finish"] = "hasl_lead_free"
+        self.root = folder
+        self.files, self.cache = files, {}
+        return dict(pcb=pcb, warnings=warnings, bom="bom" in files)
+
+    def validate(self, section, values):
+        allowed = self.schema[section]
+        for k, v in values.items():
+            if k not in allowed:
+                raise ValueError("Unknown field " + k)
+            choices = self.schema["choices"].get(k)
+            if choices:
+                if k == "base_material" and isinstance(v, str):
+                    continue
+                if v not in choices:
+                    raise ValueError(f"Unsupported {k}: {v}")
+            elif isinstance(allowed[k], bool):
+                if not isinstance(v, bool):
+                    raise ValueError("Invalid switch")
+            elif type(v) not in (float, int) or not math.isfinite(v) or v < 0 or v > 1e8:
+                raise ValueError("Invalid value for " + k)
+            elif isinstance(allowed[k], int) and k not in ("rail_mm",) and int(v) != v:
+                raise ValueError("Enter a whole number for " + k)
+            if k in ("width_mm", "height_mm", "qty", "panel_x", "panel_y", "designs") and v <= 0:
+                raise ValueError(k + " must be positive")
+
+    def calculate(self, data):
+        pcb, assembly = dict(data["pcb"]), dict(data["pcba"])
+        self.validate("pcb", pcb)
+        self.validate("pcba", assembly)
+        enabled = data["enabled"]
+        if pcb.get("auto_confirm_file") is None:
+            pcb.pop("auto_confirm_file", None)
+        if enabled:
+            if pcb.get("flying_probe") is None:
+                pcb.pop("flying_probe", None)
+            if "bom" in self.files:
+                assembly = {k: v for k, v in assembly.items() if k in
+                            ("tier", "nitrogen", "confirm_placement", "flex", "edge_rails", "pre_reflow_joints")}
+                assembly.update(self.files)
+                pcb["detect"] = False
+            else:
+                spec = PcbSpec.from_dict(pcb)
+                assembly["parts_cost"] *= spec.qty * spec.boards_per_panel
+            if "bom" not in self.files and assembly.get("tier") == "auto":
+                economic = self.params["pcba"]["economic"]
+                standard = (spec.finish not in economic["finishes"] or spec.panel == "jlc"
+                            or spec.qty * spec.boards_per_panel > economic["max_qty"] or assembly.get("flex"))
+                assembly["tier"] = "standard" if standard else "economic"
+        job = {"pcb": pcb, "pcba": assembly if enabled else {}}
+        spec, pq, aq, stats = _job_quotes(job, self.root, self.params, None, self.db, cache=self.cache)
+        count = spec.qty * spec.boards_per_panel
+        total = round(pq.total + (aq.total if aq else 0), 2)
+        warnings = pq.warnings + (aq.warnings if aq else []) + (stats.warnings if stats else [])
+        if enabled and not stats and not assembly.get("parts_cost"):
+            warnings.append("Component cost is $0. Enter the order's parts cost or import a BOM.")
+        return dict(total=total, count=count, pcb=asdict(pq), pcba=asdict(aq) if aq else None,
+                    parts=[asdict(line) for line in stats.lines] if stats else [],
+                    tier=(stats.tier if stats else assembly.get("tier")) if enabled else None,
+                    incomplete=bool(stats and stats.incomplete), warnings=warnings)
+
+    def alternatives(self, data):
+        key = data["key"]
+        section = "pcb" if key in self.schema["pcb"] else "pcba"
+        default = self.schema[section][key]
+        choices = self.schema["choices"].get(key, [True, False] if isinstance(default, bool) else [default])
+        rows = []
+        for value in choices:
+            variant = {**data, section: {**data[section], key: value}}
+            try:
+                result = self.calculate(variant)
+                unavailable = next((w for w in result["warnings"] if "doesn't offer" in w and
+                                    (key in w or key.replace("_", " ") in w)), None)
+                rows.append(dict(value=value, tier=result["tier"], warning=unavailable,
+                                 total=None if result["incomplete"] or unavailable else result["total"]))
+            except ValueError as e:
+                rows.append(dict(value=value, total=None, warning=str(e)))
+        return rows
+
+    def quote(self, data):
+        result = self.calculate(data)
+        def compare(section, key, value):
+            variant = {**data, section: {**data[section], key: value}}
+            try:
+                alt = self.calculate(variant)
+                return None if alt["incomplete"] else alt["total"]
+            except ValueError:
+                return None
+        result["impact"] = {}
+        for section in ("pcb", "pcba"):
+            if section == "pcba" and not data["enabled"]:
+                continue
+            for key, value in data[section].items():
+                default = self.schema[section][key]
+                if value != default:
+                    alt = compare(section, key, default)
+                    if alt is not None:
+                        result["impact"][key] = round(result["total"] - alt, 2)
+        result["breaks"] = {q: compare("pcb", "qty", q) for q in sorted({5, 10, 25, 50, 100, data["pcb"]["qty"]})}
+        return result
+
+
+def serve(params, port=8765):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    sessions = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def respond(self, data, mime="application/json", status=200):
+            body = data if isinstance(data, bytes) else json.dumps(data).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", mime)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            assets = {"/": ("index.html", "text/html; charset=utf-8"),
+                      "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+            if self.path == "/schema":
+                self.respond(schema(params))
+            elif self.path in assets:
+                name, mime = assets[self.path]
+                self.respond((STATIC / name).read_bytes(), mime)
+            else:
+                self.send_error(404)
+
+        def do_POST(self):
+            origin = f"http://127.0.0.1:{self.server.server_port}"
+            if self.headers.get("Origin") not in (origin, origin.replace("127.0.0.1", "localhost")) or self.headers.get("Content-Type") != "application/json":
+                return self.send_error(403)
+            try:
+                length = int(self.headers["Content-Length"])
+                if not 0 < length <= LIMIT:
+                    raise ValueError("Upload fewer than 24 MB of files.")
+                data = json.loads(self.rfile.read(length))
+                if self.path == "/start":
+                    token = secrets.token_hex(24)
+                    folder = Path(tmp) / token
+                    folder.mkdir()
+                    sessions[token] = Workspace(folder, params)
+                    return self.respond({"token": token})
+                ws = sessions[data["token"]]
+                if self.path == "/upload":
+                    self.respond(ws.upload(data))
+                elif self.path == "/alternatives":
+                    self.respond(ws.alternatives(data))
+                elif self.path == "/quote":
+                    self.respond(ws.quote(data))
+                else:
+                    self.send_error(404)
+            except (LookupError, ValueError, TypeError, OSError, zipfile.BadZipFile, ArithmeticError) as exc:
+                self.respond({"error": str(exc) or "Invalid production files"}, status=400)
+
+    with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        print(f"JLC Quoter at http://127.0.0.1:{server.server_port}  (Ctrl+C to stop)", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

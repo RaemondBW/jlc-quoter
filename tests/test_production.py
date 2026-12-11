@@ -101,7 +101,7 @@ def test_panel_bom_counted_once(production, monkeypatch, p):
     board, b, c = production
     from jlcq.detect import Report
     report = Report(spec=dict(size="40x30", panel="customer", panel_boards=2, layers=2, finish="hasl_lead_free"))
-    monkeypatch.setattr(cli, "_detect_files", lambda paths: report)
+    monkeypatch.setattr("jlcq.jobs._detect_files", lambda paths: report)
     job = {"pcb": {"gerbers": board.name}, "pcba": {"bom": b.name, "cpl": c.name}}
     pcb, _, _, st = cli._job_quotes(job, board.parent, p, None)
     assert pcb.qty == 5 and st.lines[0].buy == 5
