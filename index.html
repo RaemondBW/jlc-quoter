@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>JLC Quoter · Quote builder</title><link rel="stylesheet" href="style.css">
+</head><body>
+<header><div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 36 36" fill="none"><rect width="36" height="36" rx="10" fill="#3456e8"/><g stroke="white" stroke-width="2" stroke-linejoin="round"><path d="M7 13 18 7l11 6-11 6zM7 18l11 6 11-6M7 23l11 6 11-6"/></g></svg>JLC Quoter</div>
+<div class="local"><i></i>In-browser workspace</div>
+<button id="export" disabled><span data-icon="download"></span>Export CSV</button>
+</div></header>
+<main class="wrap">
+<section class="intro"><div><h1>Quote builder</h1><p id="project">Example board · Manual inputs</p></div>
+<div class="actions"><button id="reset"><span data-icon="reset"></span>Reset</button><button class="primary" id="import"><span data-icon="upload"></span>Import files</button></div></section>
+<div id="error" role="alert" hidden></div>
+<div class="grid">
+<div class="left">
+<section class="card setup">
+<div class="flex"><h2>Board setup</h2><div class="seg" id="mode"><button>PCB only</button><button>PCB + Assembly</button></div></div>
+<div id="basic"></div>
+</section>
+<section class="card options">
+<div class="flex tools"><h2>Options <small id="number"></small></h2>
+<label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search options" aria-label="Search options"></label></div>
+<nav id="tabs" aria-label="Filter options"></nav>
+<div id="table"></div>
+<p class="foot">Impact compares the current total with one setting reset to its default. Changes can interact, so impacts may overlap.</p>
+</section>
+</div>
+<aside>
+<section class="card summary">
+<div class="hero">
+<svg class="traces" viewBox="0 0 230 170" fill="none" aria-hidden="true"><defs><pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#fff" opacity=".22"/></pattern></defs>
+<rect width="230" height="170" fill="url(#dots)"/>
+<g stroke="currentColor" stroke-width="1.65"><path d="M230 18h-58l-36 36H95M230 30h-52l-37 37h-24l-25 25H58M230 42h-47l-36 36h-24L98 103H75M230 54h-42l-60 60v56M230 66h-37l-53 53v51M230 78h-31l-46 46v15M230 90h-25l-28 28v52M230 102h-20l-21 21v47M230 114h-14l-15 15v20M160 0l-40 40h-14L91 25H67M144 0l-25 25h-7L97 10H85"/>
+<g fill="#4763e8"><circle cx="95" cy="54" r="4"/><circle cx="58" cy="92" r="4"/><circle cx="75" cy="103" r="4"/><circle cx="153" cy="139" r="4"/><circle cx="201" cy="149" r="4"/><circle cx="67" cy="25" r="4"/><circle cx="85" cy="10" r="4"/></g></g></svg>
+<div class="flex"><span id="caption">Estimated total</span><span class="currency">USD</span></div>
+<div id="total" aria-live="polite">—</div><div id="each"></div></div>
+<div class="summarybody"><div class="flex"><h2>Cost breakdown</h2><button class="link" id="expand">Expand all</button></div>
+<div id="stack"></div><div id="fees"></div>
+<div class="foot">Excludes shipping, duties and taxes.</div></div>
+</section>
+<section class="card scale"><h2>Quantity pricing</h2><div id="scale"></div></section>
+<div id="notes"></div>
+</aside></div>
+</main>
+<dialog id="dialog"><form id="files">
+<div class="flex"><h2>Import production files</h2><button id="close" type="button" aria-label="Close">×</button></div>
+<p>Files stay on this computer. Include a unit_price column in the BOM. This site cannot read the CLI parts cache. Missing prices give a partial total.</p>
+<label>Gerbers and drills · ZIP<input type="file" name="gerbers" accept=".zip"></label>
+<label>KiCad design · optional<input type="file" name="design" accept=".kicad_pcb"></label>
+<label>Bill of materials · CSV<input type="file" name="bom" accept=".csv"></label>
+<label>Component placements · CSV<input type="file" name="cpl" accept=".csv"></label>
+<p id="fileerror" role="alert"></p><button class="primary" id="load">Load quote</button>
+</form></dialog>
+<script src="browser.js"></script>
+<script src="app.js"></script>
+</body></html>
