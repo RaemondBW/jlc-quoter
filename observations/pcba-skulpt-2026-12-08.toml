@@ -1,0 +1,181 @@
+# A real project: the skulpt split keyboard's two boards (~/.t3/projects/skulpt-keyboard,
+# output/skulpt-{left,right}-gerbers.zip + output/jlcpcb BOM/CPL), quoted end to end on the quote
+# page and smt-order page, 2026-12-08 (logged in, web price, USD, 5 boards, lead-free HASL,
+# parts on the bottom side). The hot-swap sockets (C18212911) were out of stock and left
+# unplaced, so they are not in these numbers.
+#
+# Joint counts are JLC's own (componentPad); spare parts follow JLC's lossNumber/leastNumber.
+# Left: Economic (nitrogen is locked on for Economic on the quote page).
+# Right: the E73 module is Standard-only, so JLC switched it to Standard, which added two 5 mm
+# rails (174.94x118.15 -> 174.94x128.15) and X-ray for the module (xrayFlag).
+
+[[quote]]
+name = "skulpt-left econ 5"
+date = "2026-12-08"
+kind = "pcba"
+[quote.spec.pcb]
+size = "161.66x121.58"
+qty = 5
+finish = "hasl_lead_free"
+[quote.spec.pcba]
+tier = "economic"
+qty = 5
+sides = 1
+smt_joints = 106
+tht_joints = 0
+unique_basic = 3
+unique_extended = 2
+unique_preferred = 0
+parts_cost = 11.34
+[quote.observed]
+setup = 8.24
+stencil = 1.55
+smt = 0.90
+feeder = 6.18
+parts = 11.34
+nitrogen = 0.91
+total = 29.12
+"pcb.total" = 15.0
+
+[[quote]]
+name = "skulpt-right stan 5"
+date = "2026-12-08"
+kind = "pcba"
+[quote.spec.pcb]
+size = "174.94x128.15"
+qty = 5
+finish = "hasl_lead_free"
+[quote.spec.pcba]
+tier = "standard"
+qty = 5
+sides = 1
+smt_joints = 211          # 1451 billed joints = 1055 placed + 396 on spare parts
+extra_smt_joints = 396
+tht_joints = 0
+unique_basic = 11
+unique_extended = 8
+unique_preferred = 0
+parts_cost = 60.07
+xray_components = 1
+[quote.observed]
+setup = 25.75
+stencil = 8.27
+smt = 2.47
+feeder = 29.45
+packing = 0.53
+xray = 8.25
+parts = 60.07
+total = 134.79
+"pcb.total" = 16.4
+
+# Panels: "Panel by JLCPCB", V-cut, 1 column x 2 rows (stacked along the short side), no gap,
+# 5 mm rails on top and bottom, 5 panels = 10 boards. The quote page greys out Economic for
+# a JLC panel, so both are Standard (nitrogen off).
+
+[[quote]]
+name = "skulpt-left panel 1x2 stan 10"
+date = "2026-12-08"
+kind = "pcba"
+[quote.spec.pcb]
+size = "161.66x121.58"
+qty = 5
+finish = "hasl_lead_free"
+panel = "jlc"
+panel_x = 1
+panel_y = 2
+rails = "y"
+[quote.spec.pcba]
+tier = "standard"
+qty = 10
+sides = 1
+smt_joints = 106
+extra_smt_joints = 78     # 1138 billed joints
+tht_joints = 0
+unique_basic = 3
+unique_extended = 2
+unique_preferred = 0
+parts_cost = 20.09
+[quote.observed]
+setup = 25.75
+stencil = 8.27
+smt = 1.93
+feeder = 7.75
+packing = 0.56
+parts = 20.09
+total = 64.35
+"pcb.total" = 25.7
+
+[[quote]]
+name = "skulpt-right panel 1x2 stan 10"
+date = "2026-12-08"
+kind = "pcba"
+[quote.spec.pcb]
+size = "174.94x118.15"
+qty = 5
+finish = "hasl_lead_free"
+panel = "jlc"
+panel_x = 1
+panel_y = 2
+rails = "y"
+[quote.spec.pcba]
+tier = "standard"
+qty = 10
+sides = 1
+smt_joints = 211
+extra_smt_joints = 336    # 2446 billed joints
+tht_joints = 0
+unique_basic = 11
+unique_extended = 8
+unique_preferred = 0
+parts_cost = 112.72
+xray_components = 1
+[quote.observed]
+setup = 25.75
+stencil = 8.27
+smt = 4.16
+feeder = 29.45
+packing = 0.56
+xray = 16.50
+parts = 112.72
+total = 197.41
+"pcb.total" = 26.9
+
+# Mixed panel: left + right halves on one "Panel by Customer" gerber built with KiKit
+# (stacked, 2 mm routed gap, mouse-bite tabs, 5 mm rails top/bottom with JLC tooling holes and
+# fiducials), 174.94x255.73 mm, Different Design = 2, 5 panels = 5 left + 5 right boards.
+# Edge rails/fiducials "Added by Customer". The BOM/CPL cover the whole panel, so 1x1.
+# Economic was offered for this panel, but the E73 module needs Standard.
+
+[[quote]]
+name = "skulpt-left+right customer panel stan 5"
+date = "2026-12-08"
+kind = "pcba"
+[quote.spec.pcb]
+size = "174.94x255.73"
+qty = 5
+finish = "hasl_lead_free"
+panel = "customer"
+designs = 2
+[quote.spec.pcba]
+tier = "standard"
+qty = 5
+sides = 1
+smt_joints = 317
+extra_smt_joints = 456    # 2041 billed joints
+tht_joints = 0
+unique_basic = 13
+unique_extended = 9
+unique_preferred = 0
+parts_cost = 71.61
+xray_components = 1
+[quote.observed]
+setup = 25.75
+panel = 25.75
+stencil = 8.27
+smt = 3.47
+feeder = 34.10
+packing = 0.56
+xray = 8.25
+parts = 71.61
+total = 177.76
+"pcb.total" = 31.76

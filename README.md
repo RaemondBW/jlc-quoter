@@ -2,4 +2,357 @@
 
 # jlc-quoter
 
-Created in [T3 Code](https://t3.codes).
+Offline JLCPCB PCB + PCBA cost estimator. All prices are in USD and exclude shipping and tax.
+The model's rates live in [`params.toml`](params.toml). They can be fitted to real quotes you
+copy from JLC's quote form.
+
+```sh
+uv run jlcq pcb -s layers=2 -s size=100x100 -q 5          # one quote with a full breakdown
+uv run jlcq pcb -s size=150x100 -s finish=enig -q 5,30,100,500   # price-break table
+uv run jlcq quote examples/job.toml                        # PCB + assembly from a BOM
+uv run jlcq quote examples/job.toml -q 5,10,30 -s pcba.tier=standard
+uv run jlcq bom examples/bom.csv -n 10                     # joints, unique parts, parts cost
+uv run jlcq parts C25804 C2040                             # LCSC prices + JLC basic/extended
+uv run jlcq detect board.kicad_pcb -q 10                   # read the PCB options off the design, then quote
+uv run jlcq detect gerbers.zip                             # ... or off the gerbers
+```
+
+## Quote from production files
+
+```sh
+uv run jlcq quote gerbers.zip --bom bom.csv --cpl positions.csv -q 5
+uv run jlcq quote gerbers.zip --bom bom.csv --cpl positions.csv --offline -q 5,10,50
+```
+
+Use a ZIP or folder containing the copper, outline, mask, paste and drill files.
+A KiCad board also works in place of the ZIP. No TOML is required. The first run
+can query part numbers for prices and assembly data. Design files stay local.
+`--offline` uses cached parts and explicit BOM prices. Missing prices produce a
+partial total and suppress incomplete price-break rows.
+
+Use a BOM of the parts you want assembled. Repeated part codes share price breaks,
+purchase minimums and spares. A `DNP` column with `1`, `yes`, `true`, `x` or `DNP`
+excludes the whole row. Duplicate designators and inconsistent quantities are
+errors. A missing CPL entry or stock shortage produces a warning and the part
+remains in the estimate. Apply substitutions to the BOM before comparing orders.
+
+- The default quantity is five. If the files omit the finish, assembly quotes
+  assume lead-free HASL. Set e.g. `-s pcb.finish=enig` to change it.
+- With a BOM, automatic tier selection starts with Economic and switches to
+  Standard for known restrictions such as a Standard-only part. Use
+  `-s pcba.tier=standard` to match an explicit selection. If JLC adds two
+  5 mm edge rails, include `-s pcba.edge_rails=true`.
+- For a detected customer panel the BOM and CPL are assumed to cover the
+  full panel. Quantity counts panels. Set the actual array dimensions
+  (e.g. `-s pcb.panel_x=2 -s pcb.panel_y=1`) for a per-board BOM instead.
+- The quote prices the detected via tier. On OpenFlops the 0.2 mm drills add
+  $17.91 to the five-board order. The saved $73.20 order used the default
+  pricing reproduced by `-s pcb.min_via=0.3`. Verify the manufacturing
+  requirements before overriding a detected tier.
+
+## How accurate is it?
+
+Checked against real JLC quotes captured on 2026-12-08..11 (`observations/`):
+
+| | quotes | match to the cent | within 1% |
+|---|---|---|---|
+| Bare PCB totals (quote page) | 170 | 150 | 170 |
+| Every PCB form option, 1/2/4/6 layers (price API) | 1,279 | 1,142 (1,268 within 5¢; worst 14¢) | 1,279 |
+| Assembly totals (Economic + Standard) | 118 | 109 (the other 9 are 1¢ off) | 118 |
+| Assembly line items (fees, excluding the board) | 814 | 812 (2 are 1¢ off) | |
+| The board's price inside those assembly orders | 121 | 118 | 121 |
+
+**Bare PCB (FR-4, 1/2/4/6 layers).** The model reproduces JLC's structure:
+
+- Promo prices: qty 5 and 10, boards up to 102x102; the 4L qty-10 promo is $8 only up to about
+  51x51. Orders of 2–4 boards (assembly only) pay the 5-piece price. Panelized orders never get it.
+- A small-batch and a production regime picked by qty. 1L/2L switch at 40, 4L at 75 (6L assumed 75).
+  Each regime has its own engineering fee and $/m² rate; the board line is rounded up to $0.10.
+- Film on production orders; e-test on production 4L/6L orders ("Flying Probe Fully Test" is
+  forced there), and on 1L/2L orders when the full test is on (castellated boards, and every board
+  going to assembly). Otherwise 2L production orders get the free random test and 1L none.
+- The large-board fee above 0.065 m² per board or panel, and edge rounding under 30 mm.
+- The auto "confirm production file" fee once a bare-PCB order passes $300.
+- Every option on the quote form, measured on 17 sizes/quantities across 1/2/4/6 layers
+  (`observations/pcb-options-2026-12-11.toml`). Most are `fixed + per m²` of the order, in
+  multiples of $1.654. Each is a `PcbSpec` field (job `[pcb]` key):
+
+  | Field | Values (default first) | Notes |
+  |---|---|---|
+  | `thickness` | 1.6, 0.4 .. 2.0 | 0.4/0.6/2.0 raise the engineering fee and/or board rate, break the promo |
+  | `color`, `silk_color` | green, purple, red, yellow, blue, white, black; white/black | 2L: free (red/yellow +$16.60 on production orders); 4L +$5..8; 6L +$33.10 |
+  | `finish` | hasl_leaded, hasl_lead_free, enig, osp | |
+  | `outer_copper_oz`, `inner_copper_oz` | 1, 2, 2.5, 3.5, 4.5; 0.5, 1, 2 | 2.5+ oz on 2L only |
+  | `via_covering` | tented, untented, plugged, epoxy_filled, copper_paste_filled | plugged is free on 4L, epoxy free on 6L; filled vias add the via-plating line like the form does |
+  | `min_via` | 0.3, 0.25, 0.2, 0.15, 0.1 (hole mm) | defaults to the tier `min_hole_mm` needs |
+  | `material`, `brand` | tg135, tg140, tg150, tg155, tg170; any, kb, shengyi, nanya | |
+  | `via_plating` | default, conductive_adhesive, horizontal | |
+  | `impedance`, `impedance_tolerance`, `impedance_report` | false; 20, 10 (%) | ±10% and the report: 4L+ |
+  | `appearance`, `silkscreen_tech` | standard, superb; standard, high_precision, multicolor, high_definition | |
+  | `outline_tolerance` | 0.2, 0.1 (mm) | |
+  | `countersink` | none, 90, 135 (degrees) | |
+  | `blind_slots`, `edge_plating`, `press_fit`, `backdrill`, `kelvin_test` | false | press-fit and backdrill: 4L+ |
+  | `inspection_report` | none, final, electrical, reliability, microsection, rohs, ionic, nickel_corrosion, sem | a name or a list |
+  | `package_box`, `paper_between`, `humidity_card`, `no_xout` | jlc, blank; false | |
+  | free: `castellated`, `gold_fingers`, `gold_fingers_bevel`, `remove_order_number`, `ul_marking`, `barcode_2d`, `product_type` | | |
+
+  Options JLC doesn't offer on a layer count give a warning and no charge.
+- Panels: "Panel by JLCPCB" (`panel = "jlc"`, `panel_x`/`panel_y` boards, V-cut with no gap, 5 mm
+  rails on `rails = "x" | "y" | "both"`) is priced as one board of the panel's size, `qty` counting
+  panels. Set `panel_spacing_mm` if you need a gap.
+  "Panel by Customer" (`panel = "customer"`) prices your panel gerber as drawn.
+  Different boards on one panel: set `designs`; each extra design adds $4.06 to the PCB and a
+  second setup fee to the assembly ($25.75 Standard). If the BOM covers the whole panel, use
+  `panel_x = panel_y = 1` so it is priced once per panel.
+- Not modelled: HDI (blind/buried vias), flex, aluminium and other base materials (JLC quotes
+  them on other forms; `jlcq` warns), build time. 6L production pricing rests on one size.
+
+**Assembly (PCBA).** Measured through the assembly page's price API at 2–2000 boards, single and
+double sided, with panels from 1x2 to 8x8:
+
+| | Economic | Standard |
+|---|---|---|
+| Setup | $8.24 per order (two sides too) | $25.75 per side |
+| Stencil | $1.55 per side | $8.27 per side |
+| SMT joints | $0.0017 at any quantity | $0.0017, $0.0013 above 50,000 joints, $0.0012 above 100,000 |
+| Feeder fee | $3.09 per unique extended SMT part (preferred and THT free) | $1.55 per unique SMT part, any type |
+| Spare parts | extended parts only: JLC's per-part spares | every part: JLC's per-part spares, or 0.2% on big orders |
+| Packaging | none | $0.50 + $0.00003 per cm² of board (or whole panel, rails included), rounded down |
+| Fixtures | none | double-sided only: $8.2705 x 2/3/5/10/15/20 (by board qty) |
+
+Both tiers:
+- **Through-hole parts:** $3.61 hand-soldering labor, plus $0.0165 per THT joint, including the spare part's joints (1 spare per THT line).
+- **Large boards:** $57.89 when a board, or a panel's array without rails, exceeds 650 cm².
+- **Spare parts:** JLC buys max(need + `lossNumber`, `leastNumber`) of a part, using its own per-part numbers
+  (a JST SH connector +4, a slide switch +8, 1N4148W +14, a single 0603 resistor bought as 20). jlcq
+  reads them from JLC's part data (below). The spare parts' joints are billed too.
+- **Nitrogen reflow:** $0.8279 + $0.01654 per board, or per panel when panelized. The quote page locks
+  it on for Economic and leaves it off for Standard; `pcba.nitrogen` overrides.
+- **X-ray:** $1.65 per placement of a part JLC flags for X-ray (modules with pads underneath, BGAs; not
+  QFNs), Standard only.
+- **Panels:** the quote page only offers Standard assembly for a "Panel by JLCPCB" panel (Economic is
+  greyed out); `jlcq` warns. (The price API still prices Economic panels, which is where the economic
+  panel observations come from.)
+- **Standard-only parts:** some parts (the E73 nRF52840 module, 0201s) can't go on Economic. `jlcq` warns.
+  When JLC switches such a board to Standard it may add two 5 mm rails on the long edges
+  (`pcba.edge_rails = true`).
+- **Finish:** Economic is only offered with lead-free HASL or ENIG; `jlcq quote` warns otherwise.
+- **Not measured yet** (kept at help-page `[official]` values): X-ray above 10 parts, confirm placement, pre-reflow (pin-in-paste) joints, flex boards, more than one design on Economic (`setup_per_extra_design`).
+
+A real project: the two boards of a split keyboard (`observations/pcba-skulpt-2026-12-08.toml`) match
+to the cent ($44.12 Economic, $151.19 Standard; as 1x2 panels of 10 boards, $90.05 and $224.31;
+both halves on one customer panel with 2 designs, 5 panels, $209.52), given JLC's pad counts for three parts LCSC has no
+pin count for (`[pcba.joints]`, below).
+
+Four open-source boards from GitHub (`observations/pcba-ext-2026-12-09.toml`: a 4-layer FOC motor
+driver with THT on the bottom, a 4-layer RP2040 motor controller, the double-sided Sweep keyboard,
+and OpenFlops on Economic) match JLC to the cent on every line once the BOM holds only the parts
+JLC actually placed. What they taught the model:
+
+- A side with only THT parts gets no stencil (one stencil, double setup).
+- Fixtures are charged only for double-sided boards that also have THT parts.
+- Spares are JLC's `lossNumber` exactly (0 means none, even for basic parts), once per side.
+- Pad counts: exposed pads count (`SOP-8-EP` = 9), FFC/FPC connectors add two mounting tabs, and
+  numbers inside package names (`TO-220`, `CASE-A-3216`, `SOT-353`) are no longer read as pins.
+- 4-layer lead-free HASL uses the production formula even at 5 boards ($5.20, not $1.30).
+- Still unknown: on the RP2040 board JLC added a $12.58 "Handing fee" (API `spreadFee`). It
+  appeared when the Standard price was only $2.46 above what Economic would cost; jlcq warns
+  when a Standard quote comes close to Economic, but doesn't add the fee.
+- JLC sometimes swaps a BOM part for an equivalent it stocks (two on the RP2040 board).
+- Pads counted from the gerbers (`gerbers = ...`, below) match JLC's count on 162 of 164 part
+  types across these boards, with no hand-set counts. The two exceptions are JLC's own: an MT60
+  connector it counts as 1 pad (3 pins) and a micro-SD socket it counts as 14 (13 pads on the
+  board). The two measured billing exceptions live in `[pcba.parts.billed_joints]`
+  in `params.toml`. They affect fees only. The physical pad reader is unchanged.
+
+**Components.** Priced from JLC's own price ladder for any BOM row with an LCSC number (see below),
+which is what the assembly quote bills; LCSC's ladder is the fallback. Assembly quotes in
+`observations/` record JLC's component total as an input, so they test the fees only.
+
+## Reading the PCB options from the design or gerbers
+
+`jlcq detect` works out what to tick on JLC's form, and a job can do it by itself:
+
+```toml
+[pcb]
+design = "board.kicad_pcb"     # and/or gerbers = "gerbers.zip" (or a folder); a list is fine
+qty = 10
+finish = "enig"                # keys you set win over what is detected
+```
+
+If `[pcb]` names no files, the `[pcba]` `design` / `gerbers` (used for pad counts) are read too
+(`detect = false` turns that off). The sources, most trusted first:
+
+1. **KiCad board** (`.kicad_pcb`, KiCad 6..10): the stackup (layers, thickness, mask and silk
+   colour, finish, copper weights, materials and TG, impedance, edge connector and bevel,
+   castellated pads, edge plating), every via (size and drill → `min_via` tier; tenting,
+   covering, plugging, filling, capping → `via_covering`; backdrill; blind/micro → HDI warning),
+   every pad (castellated, press-fit, countersink angle, counterbore), the thinnest track, the
+   outline (size, several boards → `designs`, a tab-routed panel → `panel = "customer"`), and
+   JLC's `JLCJLCJLCJLC` order-number placeholder.
+2. **KiCad gerber job file** (`.gbrjob`, inside the gerber zip): thickness, finish, impedance,
+   castellated, press-fit, edge plating, edge connector, materials and copper weights.
+3. **The gerbers and drill files**: copper layers, outline size, boards in a panel, track widths,
+   holes and vias (X2 attributes when present, else pad rings around small holes), via tenting
+   from mask openings, vias inside SMD pads, half holes cut by the board edge (castellated),
+   gold fingers (paste-less pads in a row at the edge), copper past the edge (edge plating),
+   blind/buried and backdrill drill files. Without X2 attributes this all still works from the
+   geometry (tested on attribute-stripped exports).
+
+What files can't say (outline tolerance, brand, packaging, reports, UL mark, build time) stays
+at JLC's default and is listed. Vias in pads are reported, not priced: JLC's form doesn't require
+filled vias for them, but `jlcq detect` suggests `via_covering = "epoxy_filled"`.
+
+The test boards in `tests/data/` (made by `scripts/make_test_boards.py`) carry every feature.
+
+## Part data (LCSC + JLC)
+
+A BOM can be JLC's own format (`Comment,Designator,Footprint,LCSC Part #`) or a minimal
+`part,qty` list. For each LCSC number, jlcq looks up:
+
+- [LCSC](https://www.lcsc.com): price ladder (USD), stock, package, pin count, through-hole or SMT
+- [jlcsearch](https://jlcsearch.tscircuit.com) (tscircuit's mirror of JLC's parts library):
+  basic, preferred or extended
+- JLC's public part detail (`cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail`): JLC's price
+  ladder, the spares it adds (`lossNumber`) and its minimum buy (`leastNumber`), its X-ray flag, a
+  Standard-only flag, and JLC's stock
+
+These fill the unit price, library type (which drives feeder fees), spares, X-ray, joints per part
+and mount type. Any value written in the BOM wins.
+
+**Pad counts.** The best source is the board itself. Give the job the KiCad board file and jlcq
+reads each footprint's copper pads, or give it the gerbers and jlcq reads the pad attributes
+KiCad 6+ writes on the copper layers (X2 format, on by default). Both agree on every part of the
+boards tested (598 parts).
+
+```toml
+[pcba]
+bom = "bom.csv"
+cpl = "positions.csv"
+design = "board.kicad_pcb"  # or: gerbers = "gerbers.zip" (zip or folder)
+```
+
+On the command line: `jlcq bom bom.csv --design board.kicad_pcb` (or `--gerbers gerbers.zip`).
+
+For plain Gerbers, supply `--cpl positions.csv` with the same origin as the
+Gerbers. The matcher checks copper lands against solder mask, paste and plated
+drills on the placement side. It recognizes isolated pairs, regular dual rows,
+centre pads with split paste and centred test points. Competing patterns or
+nearby placements cause it to fall back to part data. Geometry only replaces
+uncertain estimates when all placements of a part agree. The BOM output shows
+the source of the joint count.
+
+In a replay with all X2 attributes removed, 605 placements matched a supported
+pattern across FOC, Sweep, OpenFlops and RP2040. All 605 agreed with the tagged
+counts. With the placed BOMs, cached part data, measured billing exceptions and
+the same assembly settings, all four assembly subtotals matched the tagged
+runs. This checks those boards only. Offset connectors and irregular footprints
+can still require part data or an explicit override.
+
+Pads at the same spot count once (a USB-C receptacle's paired pins, a THT pad on every layer),
+and close pieces of one pin count once (a thermal pad split into a grid). When no file-based count is available,
+the fallback uses LCSC's pin count or the package name
+(QFN/DFN get +1 for the exposed pad). When the count is only a guess, the tool prints a `!`
+warning. Either way, a `joints` column in the BOM or `[pcba.joints]` in the job file wins:
+
+```toml
+[pcba.joints]      # pads per placement, as JLC counts them (mounting pads included)
+C356849 = 43       # E73-2G4M08S1C module
+C431540 = 7        # MSK12C02 slide switch
+```
+
+JLC won't place a part it has no stock of; the quote still counts it and prints a warning.
+
+Results are cached in `.jlcq-cache/parts.json` for 14 days, so repeat quotes work offline.
+Use `--offline` to stay off the network and `--refresh` to re-fetch. Requests run one
+at a time with a pause between them. `params.toml` `[pcba.parts]` chooses between LCSC
+ladder prices (default) and JLC's flat library price. Record JLC's real component total
+as `observed.parts` to see which one matches better.
+
+Pass `cpl = "x_cpl.csv"` in a job (or `--cpl` to `jlcq bom`) to detect bottom-side parts.
+
+## Probe boards
+
+`uv run jlcq boards` writes synthetic boards to upload to JLC's quote page, plus plan
+files with each spec already filled in:
+
+- `probe-boards/pcb/pcb-{1,2,4}L-<size>.zip`: blank boards with copper pours, vias and
+  mounting holes, in 9 sizes from 10x10 to 400x300 mm. Upload one, then change qty and
+  options in the form as `plan-pcb-<N>L.toml` lists.
+- `probe-boards/pcba/*.zip` + `_bom.csv` + `_cpl.csv`: assembly boards with 0603 parts
+  and a header:
+
+  | board | what it varies |
+  |---|---|
+  | `pcba-r10`, `pcba-r100`, `pcba-r400` | SMT joint count (20 / 200 / 800 joints, one basic part) |
+  | `pcba-5basic` | unique-part count (5 basic parts, 200 joints) |
+  | `pcba-tht` | through-hole: 1x10 header C57369 (likely extended) + 10 resistors |
+  | `pcba-double` | parts on both sides |
+  | `pcba-mix` (hand-made `_bom.csv`/`_cpl.csv` for `pcba-r100.zip`) | RP2040 (extended), NE555 (preferred), 4-pin THT header, 10x 0402 on the bottom |
+
+The generator is checked with [gerbonara](https://gitlab.com/gerbolyze/gerbonara):
+every file parses and every outline matches its intended size.
+
+## Calibration loop
+
+1. Run `uv run jlcq boards` (see above). Each plan's quotes vary one thing: size,
+   quantity, or a single option. `jlcq probe --layers 2` prints the bare-PCB plan
+   without generating boards.
+2. Enter each spec in JLC's quote form. Copy the numbers into `observed` (the total and any
+   breakdown lines), and leave `nan` for quotes you skip.
+3. `uv run jlcq check` lists model vs JLC for every recorded number and flags errors over 5%.
+4. `uv run jlcq calibrate -f 'pcb.layers.2.regimes.*.rate' -f 'pcb.layers.2.regimes.*.engineering_fee'`
+   fits the matched params (Nelder–Mead on log error). Add `--write` to save the results to
+   `params.toml`; comments are kept.
+5. If no parameter values make the error small, change the model's structure in
+   `src/jlcq/model.py` (for example, add a fee JLC charges that the model lacks).
+
+Move a filled-in plan into `observations/`, or point `check` and `calibrate` at it directly.
+
+## Capturing quotes from JLC's site
+
+JLC's quote page is a Vue app. With a logged-in browser tab on `cart.jlcpcb.com/quote`:
+
+- The `Quote` component's setup state holds `form` (the spec) and `countPrice` (JLC's price
+  response). The breakdown is in `countPrice.orderCountTolls`, and service fees are in
+  `countPrice.serviceFeeVoList`.
+- Setting `form.stencilCounts` (the qty) recalculates on its own. Dimensions
+  (`form.stencilWidth`, `form.stencilLength`) also need a call to `dimensionsBlur()`. Options are
+  easiest to set by clicking the form's buttons; read the echo in
+  `countPrice.shoppingItemDetail.customerOrderDetail` to confirm what was priced.
+- Watch out for leftover state: 4L forces plugged vias, epoxy vias leave the via-plating service
+  selected, and big orders can keep a paid build time selected (`achieveMoney`).
+  `scripts/jlc_to_obs.py` strips the last two and converts captured JSON
+  (`observations/raw/`) into observation TOML.
+
+Assembly is faster to probe from the assembly page (`cart.jlcpcb.com/smt-order/?pcbFileNo=…`)
+once a board, BOM and CPL are uploaded and the "Quote & Order" step has been reached once:
+
+- The page's webpack modules expose its API calls (`window.webpackJsonp`; module 325 has
+  `O` = `GET /newShoppingCart/pcbGoods/temp/info` and `L` = `POST /newShoppingCart/calculation`;
+  module 1's `I.post` builds new ones).
+- The price uses the *saved* temporary PCB record, so to change quantity, size, panel, finish or
+  tier, post a modified copy of it to `/newShoppingCart/temp/pcbGoods/add` (the body the quote
+  page's NEXT button sends: `{orderServiceAddCartVos, pcbGerberResult, pcbGoods, smtGoodsParam}`),
+  then call the calculation with the new `pcbGoodsAccessId` and the stored `smtGoodsCache`.
+  This is a temporary record, not the cart.
+- Panels: `customerSestencilType = 3`, `sestencilCountX/Y`, `technicsSize = 5` (rail width),
+  `needTechnics = 2 | 3 | 4` (rails on all sides / width sides / length sides). JLC's X count runs
+  along the length.
+- The BOM is fixed by the upload (edits to `selectList` in the request are ignored). Changing the
+  assembly side through the API drops the stored BOM; set the side on the quote page instead.
+- `scripts/jlc_pcba_to_obs.py` turns the captured rows (`observations/raw/jlc-pcba-*.json`) into
+  observations.
+
+## Files
+
+- `params.toml`: every rate. Any numeric leaf is addressable as `a.b.0.c` for fitting.
+- `src/jlcq/model.py`: `quote_pcb`, `quote_pcba`
+- `src/jlcq/bom.py`: BOM CSV columns are documented at the top of this file
+- `src/jlcq/parts.py`: LCSC/JLC lookups and the cache
+- `src/jlcq/calibrate.py`: the observation format and the fitter
+- `src/jlcq/gerber.py`, `src/jlcq/boards.py`: the probe-board generator
+- `src/jlcq/gerbers.py`: Gerber X1/X2 and Excellon reader; `src/jlcq/detect.py`: option detection
+- `src/jlcq/pads.py`: pad counts per part (design or gerbers)
+- `observations/`: recorded JLC quotes (`*.toml`); raw captures in `observations/raw/`
+- `scripts/jlc_to_obs.py`, `scripts/jlc_pcba_to_obs.py`: convert captured quote-page / assembly-page JSON into observations

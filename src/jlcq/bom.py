@@ -1,0 +1,294 @@
+"""BOM CSV -> assembly stats (joints, unique part counts, parts cost with attrition).
+
+Two BOM formats are accepted (header names are case-insensitive):
+
+1. JLC's format: `Comment, Designator, Footprint, LCSC Part #`. Qty = number of designators.
+2. jlcq's format, where every column except qty (or designator) is optional:
+     part        LCSC number (C25804) or any id; rows with the same part are merged
+     qty         placements per board (or a `designator` column to count)
+     type        basic | extended | preferred
+     joints      solder joints per placement
+     mount       smt | tht
+     side        top | bottom
+     unit_price  price per piece, or price breaks "1:0.012;100:0.008;1000:0.005"
+     moq         minimum purchase quantity
+     extra       fixed extra pieces bought (overrides the attrition rule)
+     xray        1 if the part needs X-ray (default: JLC's own X-ray flag, Standard only)
+
+Any blank column is filled from LCSC/JLC data when the part is an LCSC number
+(see parts.py). Explicit BOM values always win.
+"""
+
+from __future__ import annotations
+
+import csv
+import math
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .parts import PartDB, guess_joints
+from .placements import read_cpl, infer_pads
+
+LCSC_COLS = ("lcsc", "lcsc part #", "lcsc part", "lcsc part number", "jlcpcb part #", "jlc part #", "part")
+
+
+@dataclass
+class BomLine:
+    part: str
+    desc: str
+    type: str
+    mount: str
+    per_board: int
+    joints: int
+    buy: int
+    unit: float
+    cost: float
+    price_from: str          # bom | lcsc | jlc | none
+    joints_from: str = ""
+
+
+@dataclass
+class BomStats:
+    smt_joints: int = 0
+    extra_smt_joints: int = 0     # whole order: joints of SMT attrition parts
+    extra_tht_joints: int = 0     # whole order: joints of spare THT parts
+    tht_joints: int = 0
+    unique_basic: int = 0
+    unique_extended: int = 0
+    unique_preferred: int = 0
+    parts_cost: float = 0.0
+    xray_components: int = 0
+    sides: int = 1
+    tier: str = "economic"
+    standard_only: bool = False
+    stencil_sides: int = 1          # sides with SMT parts (THT-only sides need no stencil)
+    lines: list[BomLine] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+    @property
+    def incomplete(self) -> bool:
+        return any(line.price_from == "none" for line in self.lines)
+
+
+def unit_price(spec: str, n: int) -> float:
+    spec = (spec or "0").strip()
+    if ":" not in spec:
+        return float(spec)
+    breaks = [(int(q), float(p)) for q, p in (c.split(":") for c in spec.split(";"))]
+    price = breaks[0][1]
+    for q, p in breaks:
+        if n >= q:
+            price = p
+    return price
+
+
+def _designators(s: str) -> list[str]:
+    return [d for d in re.split(r"[\s,;]+", s or "") if d]
+
+
+def _group_rows(rows):
+    """Pool purchases across designators before applying loss, minimums and breaks."""
+    groups = {}
+    seen = set()
+    for i, r in enumerate(rows):
+        if r.get("dnp", "").lower() in ("1", "true", "yes", "dnp", "x"):
+            continue
+        code = next((r[c] for c in LCSC_COLS if r.get(c)), "")
+        if re.fullmatch(r"[cC]\d+", code):
+            code = code.upper()
+        part = code or r.get("comment") or r.get("value") or f"row{i + 1}"
+        refs = _designators(r.get("designator") or r.get("reference") or r.get("ref", ""))
+        raw = r.get("qty") or r.get("quantity") or str(len(refs))
+        if not float(raw).is_integer() or float(raw) < 0:
+            raise ValueError(f"{part}: invalid quantity {raw}")
+        qty = int(float(raw))
+        if not qty:
+            if not refs and not (r.get("qty") or r.get("quantity")):
+                raise ValueError(f"{part}: missing qty or designators")
+            continue
+        if refs and len(refs) != qty:
+            raise ValueError(f"{part}: quantity {qty} differs from {len(refs)} designators")
+        for ref in refs:
+            if ref in seen:
+                raise ValueError(f"duplicate BOM designator {ref}")
+            seen.add(ref)
+        key = code or i
+        if key not in groups:
+            groups[key] = (code, part, dict(r), [], set())
+        _, _, first, all_refs, sides = groups[key]
+        for field in ("type", "joints", "mount", "unit_price", "moq", "extra", "xray"):
+            if r.get(field) and first.get(field) and r[field] != first[field]:
+                raise ValueError(f"{part}: conflicting {field} in BOM")
+            if r.get(field):
+                first[field] = r[field]
+        side = (r.get("side") or "top").lower()
+        all_refs.extend((ref, side) for ref in refs)
+        if not refs:
+            sides.add(side)
+        first["_qty"] = first.get("_qty", 0) + qty
+    if not groups:
+        raise ValueError("BOM has no populated parts")
+    return groups.values()
+
+
+def _attrition_rule(att: dict, tier: str, kind: str, mount: str, package: str) -> dict:
+    """Rule {pct, min_extra} for one BOM row. Old flat params (basic_pct ...) still work."""
+    if "basic_pct" in att:   # legacy single-tier form
+        k = "basic" if kind == "basic" else "extended"
+        return {"pct": att[f"{k}_pct"], "min_extra": att[f"{k}_min_extra"]}
+    t = att.get(tier) or att.get("economic") or {}
+    if mount == "tht":
+        return t.get("tht", {"pct": 0.0, "min_extra": 0})
+    if kind == "basic":
+        for pkg, rule in t.get("by_package", {}).items():
+            if package and package.lower().startswith(pkg.lower()):
+                return rule
+        return t.get("basic", {"pct": 0.0, "min_extra": 0})
+    return t.get("extended", {"pct": 0.0, "min_extra": 0})
+
+
+def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = None,
+            cpl: str | Path | None = None, tier: str = "economic",
+            joints_override: dict[str, int] | None = None,
+            pads_by_ref: dict[str, int] | None = None, gerbers=None, *, geometry_cache=None) -> BomStats:
+    att = params["pcba"]["attrition"]
+    pcfg = params["pcba"].get("parts", {})
+    source = pcfg.get("price_source", "lcsc")
+    st = BomStats(tier=tier)
+    placements = read_cpl(cpl)
+    pads_by_ref = pads_by_ref or {}
+    inferred = {}
+    if gerbers and placements and not placements.keys() <= pads_by_ref.keys():
+        key = (gerbers, cpl)
+        if geometry_cache is None:
+            inferred = infer_pads(gerbers, placements)
+        else:
+            if key not in geometry_cache:
+                geometry_cache[key] = infer_pads(gerbers, placements)
+            inferred = geometry_cache[key]
+    if gerbers and not pads_by_ref and not inferred:
+        st.warnings.append("No matching Gerber pad labels or isolated CPL patterns. Check CPL origin and units.")
+    if not cpl and gerbers:
+        st.warnings.append("No CPL supplied. Using BOM sides or assuming top.")
+    seen: set[str] = set()
+    sides: set[str] = set()
+    smt_sides: set[str] = set()
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        rows = [{(k or "").strip().lower(): (v or "").strip() for k, v in r.items()} for r in csv.DictReader(f)]
+
+    if not rows:
+        raise ValueError("empty BOM")
+    for code, part, r, entries, part_sides in _group_rows(rows):
+        qty = r["_qty"]
+        refs = [ref for ref, _ in entries]
+        missing = [ref for ref in refs if ref not in placements]
+        if cpl and missing:
+            st.warnings.append(f"{part}: missing from CPL: {', '.join(missing)} (still counted)")
+        part_sides.update(placements[ref].side if ref in placements else side for ref, side in entries)
+        info = db.get(code) if (db and code) else None
+        if info and info.errors:
+            errs = [e for e in info.errors if not (info.jlc_detail and e.startswith("LCSC: not found"))]
+            if errs:
+                st.warnings.append(f"{code}: " + "; ".join(errs))
+
+        kind = (r.get("type") or (info.type if info else "") or "").lower()
+        if not kind:
+            kind = "extended"
+            st.warnings.append(f"{part}: unknown library type, assumed extended")
+        package = (info.package if info else "") or r.get("footprint", "")
+        joints, guessed = info.joints() if info and (info.package or info.pins or info.description) else guess_joints(package)
+        origin = "guess" if guessed else "library" if info and info.pins else "package"
+        measured = pcfg.get("billed_joints", {}).get(code)
+        placed = None
+        if r.get("joints"):
+            joints, origin = int(float(r["joints"])), "BOM"
+        elif joints_override and part in joints_override:
+            joints, origin = int(joints_override[part]), "job"
+        elif measured is not None:
+            joints, origin = int(measured), "JLC"
+        elif refs:
+            exact = [pads_by_ref[d] for d in refs if d in pads_by_ref]
+            geometry = [inferred[d] for d in refs if d in inferred and d not in pads_by_ref]
+            if exact:
+                joints, origin = max(sorted(set(exact)), key=exact.count), "file"
+                placed = sum(exact) + (qty - len(exact)) * joints
+                if len(set(exact)) > 1 or len(exact) != qty:
+                    st.warnings.append(f"{part}: counted {len(exact)}/{qty} placements, using {joints} for spares and missing refs")
+            elif (guessed and len(geometry) == qty and len(set(geometry)) == 1
+                  and (joints == 2 or geometry[0] >= joints)):
+                joints, origin = geometry[0], "geometry"
+        if origin == "guess":
+            st.warnings.append(f"{part}: guessed {joints} joints from package '{package}'")
+        if placed is None:
+            placed = qty * joints
+        mount = (r.get("mount") or ("tht" if info and info.tht else "smt")).lower()
+
+        sides |= part_sides
+        if mount != "tht":
+            smt_sides |= part_sides
+        if mount == "tht":
+            st.tht_joints += placed
+        else:
+            st.smt_joints += placed
+        xray = r.get("xray", "").lower()
+        if xray in ("1", "true", "yes") or (not xray and info and info.xray and tier == "standard"):
+            st.xray_components += qty
+        if info and info.std_only:
+            st.standard_only = True
+        if info and info.std_only and tier == "economic":
+            st.warnings.append(f"{part}: JLC lists it as Standard-assembly only; Economic won't place it "
+                               f"(use pcba.tier=standard)")
+        if part not in seen and mount == "smt":
+            seen.add(part)
+            if kind == "extended":
+                st.unique_extended += 1
+            elif kind == "preferred":
+                st.unique_preferred += 1
+            else:
+                st.unique_basic += 1
+
+        need = qty * boards
+        least = 1
+        if r.get("extra"):
+            extra = int(float(r["extra"]))
+        else:
+            rule = _attrition_rule(att, tier, kind, mount, package)
+            if "basic_pct" in att:
+                extra = math.ceil(need * rule["pct"]) + rule["min_extra"]
+            else:
+                if rule.get("jlc_loss") and info and info.jlc_detail:
+                    # JLC's own per-part numbers: spares = lossNumber exactly (0 means none, even
+                    # for basic parts [measured]), then at least leastNumber
+                    # attrition is per side: a part placed on both sides gets lossNumber twice [measured]
+                    extra = (info.jlc_loss or 0) * len(part_sides)
+                    least = info.jlc_least or 1
+                else:
+                    extra = max(rule["min_extra"], math.ceil(round(need * rule["pct"], 6)))
+        moq = int(float(r["moq"])) if r.get("moq") else (info.moq if info and pcfg.get("apply_lcsc_moq") else 1)
+        buy = max(need + extra, moq, least)
+        if info and info.jlc_detail and info.jlc_stock is not None and info.jlc_stock < buy:
+            st.warnings.append(f"{part}: JLC stock {info.jlc_stock} < {buy} needed including spares "
+                               "(still counted in this estimate)")
+        if mount == "tht":     # JLC bills the joints of every part it buys, spares included
+            st.extra_tht_joints += (buy - need) * joints
+        else:
+            st.extra_smt_joints += (buy - need) * joints
+
+        if r.get("unit_price"):
+            unit, frm = unit_price(r["unit_price"], buy), "bom"
+        elif info and info.price(buy, source) is not None:
+            unit = info.price(buy, source)
+            frm = "jlc" if (source == "jlc" and info.jlc_price is not None) or not info.ladder else "lcsc"
+        else:
+            unit, frm = 0.0, "none"
+            st.warnings.append(f"{part}: no price (add unit_price or an LCSC number)")
+        cost = buy * unit
+        st.parts_cost += cost
+        desc = (info.description if info else "") or r.get("comment", "")
+        st.lines.append(BomLine(part, desc, kind, mount, qty, joints, buy, unit, cost, frm, origin))
+
+    st.sides = 2 if {"top", "bottom"} <= sides else 1
+    st.stencil_sides = 2 if {"top", "bottom"} <= smt_sides else 1
+    st.parts_cost = round(st.parts_cost, 4)
+    return st

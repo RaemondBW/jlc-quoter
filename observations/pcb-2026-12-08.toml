@@ -1,0 +1,2534 @@
+# Captured from cart.jlcpcb.com/quote (logged in, web price, USD) on 2026-12-08.
+
+[[quote]]
+name = "2L 100x110 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x110"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 9.3
+engineering = 4
+board = 5.3
+
+[[quote]]
+name = "2L 101x101 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "101x101"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 102x102 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "102x102"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 100x103 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x103"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 9
+engineering = 4
+board = 5
+
+[[quote]]
+name = "2L 100x105 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x105"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 9.1
+engineering = 4
+board = 5.1
+
+[[quote]]
+name = "2L 100x108 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x108"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 9.2
+engineering = 4
+board = 5.2
+
+[[quote]]
+name = "2L 105x105 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "105x105"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 9.4
+engineering = 4
+board = 5.4
+
+[[quote]]
+name = "2L 103x103 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "103x103"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 9.2
+engineering = 4
+board = 5.2
+
+[[quote]]
+name = "2L 20x20 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "20x20"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4.1
+edge_rounding = 0.1
+board = 4
+# promo; JLC desktop-app price would be 2.1
+
+[[quote]]
+name = "2L 14x40 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "14x40"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4.2
+edge_rounding = 0.2
+board = 4
+# promo; JLC desktop-app price would be 2.2
+
+[[quote]]
+name = "2L 30x30 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "30x30"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4.1
+edge_rounding = 0.1
+board = 4
+# promo; JLC desktop-app price would be 2.1
+
+[[quote]]
+name = "2L 10x10 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "10x10"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4.2
+edge_rounding = 0.2
+board = 4
+# promo; JLC desktop-app price would be 2.2
+
+[[quote]]
+name = "2L 10x10 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "10x10"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 5.7
+engineering = 4
+board = 0.3
+edge_rounding = 1.4
+
+[[quote]]
+name = "2L 20x20 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "20x20"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 13.5
+engineering = 8
+board = 3
+film = 0.2
+edge_rounding = 2.3
+
+[[quote]]
+name = "2L 300x250 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "300x250"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 234.7
+engineering = 4
+board = 216.6
+big_board = 14.1
+
+[[quote]]
+name = "2L 350x300 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "350x300"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 376.45
+engineering = 4
+board = 303.2
+big_board = 68.2
+"opt.confirm_production_file" = 1.05
+
+[[quote]]
+name = "2L 400x200 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "400x200"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 256.9
+engineering = 4
+board = 231
+big_board = 21.9
+
+[[quote]]
+name = "4L 10x10 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "10x10"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8.2
+edge_rounding = 0.2
+board = 8
+# promo; JLC desktop-app price would be 2.2
+
+[[quote]]
+name = "4L 50x50 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "50x50"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "4L 100x100 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+
+[[quote]]
+name = "4L 120x100 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 32.4
+engineering = 25
+board = 7.4
+
+[[quote]]
+name = "4L 150x100 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "150x100"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 34.3
+engineering = 25
+board = 9.3
+
+[[quote]]
+name = "4L 200x150 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "200x150"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 43.5
+engineering = 25
+board = 18.5
+
+[[quote]]
+name = "4L 300x200 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "300x200"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 62
+engineering = 25
+board = 37
+
+[[quote]]
+name = "4L 400x300 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "400x300"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 146.4
+engineering = 25
+board = 74
+big_board = 47.4
+
+[[quote]]
+name = "4L 100x100 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 14
+board = 14
+
+[[quote]]
+name = "4L 100x100 q15"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 15
+finish = "hasl_leaded"
+[quote.observed]
+total = 43.5
+engineering = 25
+board = 18.5
+
+[[quote]]
+name = "4L 100x100 q20"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 20
+finish = "hasl_leaded"
+[quote.observed]
+total = 49.7
+engineering = 25
+board = 24.7
+
+[[quote]]
+name = "4L 100x100 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 62
+engineering = 25
+board = 37
+
+[[quote]]
+name = "4L 100x100 q40"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 40
+finish = "hasl_leaded"
+[quote.observed]
+total = 74.4
+engineering = 25
+board = 49.4
+
+[[quote]]
+name = "4L 100x100 q50"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 50
+finish = "hasl_leaded"
+[quote.observed]
+total = 86.7
+engineering = 25
+board = 61.7
+
+[[quote]]
+name = "4L 100x100 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 137.0
+engineering = 25
+board = 100
+etest = 8.3
+film = 3.7
+# other JLC fields: {"achieveMoney": 75.2}
+
+[[quote]]
+name = "4L 100x100 q200"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 200
+finish = "hasl_leaded"
+[quote.observed]
+total = 246.35
+engineering = 25
+board = 200
+etest = 16.6
+film = 3.7
+"opt.confirm_production_file" = 1.05
+# other JLC fields: {"achieveMoney": 120.4}
+
+[[quote]]
+name = "4L 100x100 q500"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 500
+finish = "hasl_leaded"
+[quote.observed]
+total = 571.15
+engineering = 25
+board = 500
+etest = 41.4
+film = 3.7
+"opt.confirm_production_file" = 1.05
+# other JLC fields: {"achieveMoney": 255.7}
+
+[[quote]]
+name = "4L 100x100 q1000"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 1000
+finish = "hasl_leaded"
+[quote.observed]
+total = 1112.55
+engineering = 25
+board = 1000
+etest = 82.8
+film = 3.7
+"opt.confirm_production_file" = 1.05
+# other JLC fields: {"achieveMoney": 481.3}
+
+[[quote]]
+name = "4L 50x50 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "50x50"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+
+[[quote]]
+name = "4L 50x50 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "50x50"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 34.3
+engineering = 25
+board = 9.3
+
+[[quote]]
+name = "4L 50x50 q40"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "50x50"
+qty = 40
+finish = "hasl_leaded"
+[quote.observed]
+total = 37.4
+engineering = 25
+board = 12.4
+
+[[quote]]
+name = "4L 50x50 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "50x50"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 53.1
+engineering = 25
+board = 25
+etest = 2.1
+film = 1
+# other JLC fields: {"achieveMoney": 41.4}
+
+[[quote]]
+name = "4L 50x50 q500"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "50x50"
+qty = 500
+finish = "hasl_leaded"
+[quote.observed]
+total = 161.4
+engineering = 25
+board = 125
+etest = 10.4
+film = 1
+# other JLC fields: {"achieveMoney": 86.5}
+
+[[quote]]
+name = "4L 200x150 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "200x150"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 62
+engineering = 25
+board = 37
+
+[[quote]]
+name = "4L 200x150 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "200x150"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 136
+engineering = 25
+board = 111
+
+[[quote]]
+name = "4L 200x150 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "200x150"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 361.85
+engineering = 25
+board = 300
+etest = 24.9
+film = 10.9
+"opt.confirm_production_file" = 1.05
+# other JLC fields: {"achieveMoney": 165.5}
+
+[[quote]]
+name = "1L 10x10 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "10x10"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4.2
+edge_rounding = 0.2
+board = 4
+# promo; JLC desktop-app price would be 2.2
+
+[[quote]]
+name = "1L 50x50 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "50x50"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "1L 100x100 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "1L 120x100 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 10.3
+engineering = 4
+board = 6.3
+
+[[quote]]
+name = "1L 150x100 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "150x100"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 11.9
+engineering = 4
+board = 7.9
+
+[[quote]]
+name = "1L 200x150 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "200x150"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 19.7
+engineering = 4
+board = 15.7
+
+[[quote]]
+name = "1L 300x200 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "300x200"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 35.4
+engineering = 4
+board = 31.4
+
+[[quote]]
+name = "1L 400x300 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "400x300"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 114.2
+engineering = 4
+board = 62.8
+big_board = 47.4
+
+[[quote]]
+name = "1L 100x100 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 5
+board = 5
+
+[[quote]]
+name = "1L 100x100 q15"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 15
+finish = "hasl_leaded"
+[quote.observed]
+total = 19.7
+engineering = 4
+board = 15.7
+
+[[quote]]
+name = "1L 100x100 q20"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 20
+finish = "hasl_leaded"
+[quote.observed]
+total = 25
+engineering = 4
+board = 21
+
+[[quote]]
+name = "1L 100x100 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 35.4
+engineering = 4
+board = 31.4
+
+[[quote]]
+name = "1L 100x100 q40"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 40
+finish = "hasl_leaded"
+[quote.observed]
+total = 40.6
+engineering = 8
+board = 30.7
+film = 1.9
+
+[[quote]]
+name = "1L 100x100 q50"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 50
+finish = "hasl_leaded"
+[quote.observed]
+total = 48.3
+engineering = 8
+board = 38.4
+film = 1.9
+
+[[quote]]
+name = "1L 100x100 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 86.6
+engineering = 8
+board = 76.7
+film = 1.9
+
+[[quote]]
+name = "1L 100x100 q200"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 200
+finish = "hasl_leaded"
+[quote.observed]
+total = 163.3
+engineering = 8
+board = 153.4
+film = 1.9
+
+[[quote]]
+name = "1L 100x100 q500"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 500
+finish = "hasl_leaded"
+[quote.observed]
+total = 394.45
+engineering = 8
+board = 383.5
+film = 1.9
+"opt.confirm_production_file" = 1.05
+
+[[quote]]
+name = "1L 100x100 q1000"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "100x100"
+qty = 1000
+finish = "hasl_leaded"
+[quote.observed]
+total = 777.95
+engineering = 8
+board = 767
+film = 1.9
+"opt.confirm_production_file" = 1.05
+
+[[quote]]
+name = "1L 50x50 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "50x50"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 5
+board = 5
+
+[[quote]]
+name = "1L 50x50 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "50x50"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 11.9
+engineering = 4
+board = 7.9
+
+[[quote]]
+name = "1L 50x50 q40"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "50x50"
+qty = 40
+finish = "hasl_leaded"
+[quote.observed]
+total = 16.2
+engineering = 8
+board = 7.7
+film = 0.5
+
+[[quote]]
+name = "1L 50x50 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "50x50"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 27.7
+engineering = 8
+board = 19.2
+film = 0.5
+
+[[quote]]
+name = "1L 50x50 q500"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "50x50"
+qty = 500
+finish = "hasl_leaded"
+[quote.observed]
+total = 104.4
+engineering = 8
+board = 95.9
+film = 0.5
+
+[[quote]]
+name = "1L 200x150 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "200x150"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 35.4
+engineering = 4
+board = 31.4
+
+[[quote]]
+name = "1L 200x150 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "200x150"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 98.1
+engineering = 4
+board = 94.1
+
+[[quote]]
+name = "1L 200x150 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 1
+size = "200x150"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 243.6
+engineering = 8
+board = 230.1
+film = 5.5
+
+[[quote]]
+name = "4L 60x60 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "60x60"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+
+[[quote]]
+name = "4L 80x80 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "80x80"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+
+[[quote]]
+name = "4L 55x50 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "55x50"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+
+[[quote]]
+name = "4L 50x51 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "50x51"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "4L 100x102 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x102"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+
+[[quote]]
+name = "4L 102x102 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "102x102"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+
+[[quote]]
+name = "4L 100x101 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x101"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 8
+board = 8
+
+[[quote]]
+name = "2L 100x100 q350 via_covering=plugged"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 350
+finish = "hasl_leaded"
+via_covering = "plugged"
+[quote.observed]
+total = 292.2
+engineering = 8
+board = 261.1
+film = 2.8
+"opt.via_covering" = 20.3
+
+[[quote]]
+name = "2L 120x100 q250 via_covering=plugged"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 250
+finish = "hasl_leaded"
+via_covering = "plugged"
+[quote.observed]
+total = 254.65
+engineering = 8
+board = 223.8
+film = 3.3
+"opt.via_covering" = 19.55
+
+[[quote]]
+name = "2L 150x100 q200 via_covering=plugged"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "150x100"
+qty = 200
+finish = "hasl_leaded"
+via_covering = "plugged"
+[quote.observed]
+total = 255.45
+engineering = 8
+board = 223.8
+film = 4.1
+"opt.via_covering" = 19.55
+
+[[quote]]
+name = "2L 100x100 q250 via_covering=plugged"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 250
+finish = "hasl_leaded"
+via_covering = "plugged"
+[quote.observed]
+total = 216.1
+engineering = 8
+board = 186.5
+film = 2.8
+"opt.via_covering" = 18.8
+
+[[quote]]
+name = "4L 100x100 q75"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x100"
+qty = 75
+finish = "hasl_leaded"
+[quote.observed]
+total = 110
+engineering = 25
+board = 75
+etest = 6.3
+film = 3.7
+
+[[quote]]
+name = "4L 120x100 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "120x100"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 69.4
+engineering = 25
+board = 44.4
+
+[[quote]]
+name = "4L 120x100 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 159.4
+engineering = 25
+board = 120
+etest = 10
+film = 4.4
+# other JLC fields: {"achieveMoney": 84.3}
+
+[[quote]]
+name = "2L 50x50 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "50x50"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 100x100 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 100x101 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x101"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 120x100 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+
+[[quote]]
+name = "2L 150x100 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "150x100"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 11.3
+engineering = 4
+board = 7.3
+
+[[quote]]
+name = "2L 200x150 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "200x150"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 18.5
+engineering = 4
+board = 14.5
+
+[[quote]]
+name = "2L 300x200 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "300x200"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 32.9
+engineering = 4
+board = 28.9
+
+[[quote]]
+name = "2L 400x300 q5"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "400x300"
+qty = 5
+finish = "hasl_leaded"
+[quote.observed]
+total = 109.2
+engineering = 4
+board = 57.8
+big_board = 47.4
+
+[[quote]]
+name = "2L 100x100 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 5
+board = 5
+
+[[quote]]
+name = "2L 100x100 q15"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 15
+finish = "hasl_leaded"
+[quote.observed]
+total = 18.5
+engineering = 4
+board = 14.5
+
+[[quote]]
+name = "2L 100x100 q20"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 20
+finish = "hasl_leaded"
+[quote.observed]
+total = 23.3
+engineering = 4
+board = 19.3
+
+[[quote]]
+name = "2L 100x100 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 32.9
+engineering = 4
+board = 28.9
+
+[[quote]]
+name = "2L 100x100 q50"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 50
+finish = "hasl_leaded"
+[quote.observed]
+total = 48.1
+engineering = 8
+board = 37.3
+film = 2.8
+
+[[quote]]
+name = "2L 100x100 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 85.4
+engineering = 8
+board = 74.6
+film = 2.8
+
+[[quote]]
+name = "2L 100x100 q200"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 200
+finish = "hasl_leaded"
+[quote.observed]
+total = 160
+engineering = 8
+board = 149.2
+film = 2.8
+
+[[quote]]
+name = "2L 100x100 q500"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 500
+finish = "hasl_leaded"
+[quote.observed]
+total = 384.85
+engineering = 8
+board = 373
+film = 2.8
+"opt.confirm_production_file" = 1.05
+
+[[quote]]
+name = "2L 100x100 q1000"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 1000
+finish = "hasl_leaded"
+[quote.observed]
+total = 757.75
+engineering = 8
+board = 745.9
+film = 2.8
+"opt.confirm_production_file" = 1.05
+
+[[quote]]
+name = "2L 200x150 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "200x150"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 32.9
+engineering = 4
+board = 28.9
+
+[[quote]]
+name = "2L 200x150 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "200x150"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 90.7
+engineering = 4
+board = 86.7
+
+[[quote]]
+name = "2L 200x150 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "200x150"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 240
+engineering = 8
+board = 223.8
+film = 8.2
+
+[[quote]]
+name = "2L 200x150 q500"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "200x150"
+qty = 500
+finish = "hasl_leaded"
+[quote.observed]
+total = 1136.05
+engineering = 8
+board = 1118.8
+film = 8.2
+"opt.confirm_production_file" = 1.05
+
+[[quote]]
+name = "2L 50x50 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "50x50"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 5
+board = 5
+
+[[quote]]
+name = "2L 50x50 q30"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "50x50"
+qty = 30
+finish = "hasl_leaded"
+[quote.observed]
+total = 11.3
+engineering = 4
+board = 7.3
+
+[[quote]]
+name = "2L 50x50 q100"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "50x50"
+qty = 100
+finish = "hasl_leaded"
+[quote.observed]
+total = 27.4
+engineering = 8
+board = 18.7
+film = 0.7
+
+[[quote]]
+name = "2L 50x50 q500"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "50x50"
+qty = 500
+finish = "hasl_leaded"
+[quote.observed]
+total = 102
+engineering = 8
+board = 93.3
+film = 0.7
+
+[[quote]]
+name = "2L 50x50 q1000"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "50x50"
+qty = 1000
+finish = "hasl_leaded"
+[quote.observed]
+total = 195.2
+engineering = 8
+board = 186.5
+film = 0.7
+
+[[quote]]
+name = "2L 100x100 q375"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 375
+finish = "hasl_leaded"
+[quote.observed]
+total = 290.5
+engineering = 8
+board = 279.7
+film = 2.8
+
+[[quote]]
+name = "2L 100x100 q390"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 390
+finish = "hasl_leaded"
+[quote.observed]
+total = 302.75
+engineering = 8
+board = 290.9
+film = 2.8
+"opt.confirm_production_file" = 1.05
+
+[[quote]]
+name = "2L 120x100 q5 hasl_lead_free"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_lead_free"
+[quote.observed]
+total = 11.2
+engineering = 4
+"opt.finish" = 1.4
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 hasl_lead_free"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_lead_free"
+[quote.observed]
+total = 111.9
+engineering = 8
+"opt.finish" = 11
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 hasl_lead_free"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_lead_free"
+[quote.observed]
+total = 5.3
+"opt.finish" = 1.3
+board = 4
+# promo; JLC desktop-app price would be 3.3
+
+[[quote]]
+name = "2L 120x100 q5 enig"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "enig"
+[quote.observed]
+total = 27.8
+engineering = 4
+"opt.finish" = 18
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 enig"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "enig"
+[quote.observed]
+total = 145.3
+engineering = 8
+"opt.finish" = 44.4
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 enig"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "enig"
+[quote.observed]
+total = 21.7
+"opt.finish" = 17.7
+board = 4
+# promo; JLC desktop-app price would be 19.7
+
+[[quote]]
+name = "2L 120x100 q5 osp"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "osp"
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 osp"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "osp"
+[quote.observed]
+total = 100.9
+engineering = 8
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 osp"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "osp"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 120x100 q5 thickness=0.8"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+thickness = 0.8
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 thickness=0.8"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+thickness = 0.8
+[quote.observed]
+total = 100.9
+engineering = 8
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 thickness=0.8"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+thickness = 0.8
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 120x100 q5 thickness=1"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+thickness = 1
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 thickness=1"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+thickness = 1
+[quote.observed]
+total = 100.9
+engineering = 8
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 thickness=1"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+thickness = 1
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 120x100 q5 thickness=1.2"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+thickness = 1.2
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 thickness=1.2"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+thickness = 1.2
+[quote.observed]
+total = 100.9
+engineering = 8
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 thickness=1.2"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+thickness = 1.2
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 120x100 q5 thickness=2"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+thickness = 2
+[quote.observed]
+total = 40.8
+engineering = 33
+board = 7.8
+
+[[quote]]
+name = "2L 120x100 q100 thickness=2"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+thickness = 2
+[quote.observed]
+total = 145.1
+engineering = 8
+board = 133.8
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 thickness=2"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+thickness = 2
+[quote.observed]
+total = 39.5
+engineering = 33
+board = 6.5
+
+[[quote]]
+name = "2L 120x100 q5 color=black"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+color = "black"
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 color=black"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+color = "black"
+[quote.observed]
+total = 100.9
+engineering = 8
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 color=black"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+color = "black"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 120x100 q5 color=white"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+color = "white"
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 color=white"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+color = "white"
+[quote.observed]
+total = 100.9
+engineering = 8
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 color=white"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+color = "white"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 120x100 q5 color=purple"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+color = "purple"
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 color=purple"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+color = "purple"
+[quote.observed]
+total = 100.9
+engineering = 8
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 color=purple"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+color = "purple"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 120x100 q5 outer_copper_oz=2"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+outer_copper_oz = 2
+[quote.observed]
+total = 46.9
+engineering = 4
+board = 5.8
+"opt.outer_copper_oz" = 37.1
+
+[[quote]]
+name = "2L 120x100 q100 outer_copper_oz=2"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+outer_copper_oz = 2
+[quote.observed]
+total = 213.4
+engineering = 8
+board = 89.6
+film = 3.3
+"opt.outer_copper_oz" = 112.5
+
+[[quote]]
+name = "2L 100x100 q5 outer_copper_oz=2"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+outer_copper_oz = 2
+[quote.observed]
+total = 40.4
+"opt.outer_copper_oz" = 36.4
+board = 4
+# promo; JLC desktop-app price would be 38.4
+
+[[quote]]
+name = "2L 120x100 q5 via_covering=plugged"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+via_covering = "plugged"
+[quote.observed]
+total = 26.44
+engineering = 4
+board = 5.8
+"opt.via_covering" = 16.64
+
+[[quote]]
+name = "2L 120x100 q100 via_covering=plugged"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+via_covering = "plugged"
+[quote.observed]
+total = 117.74
+engineering = 8
+board = 89.6
+film = 3.3
+"opt.via_covering" = 16.84
+
+[[quote]]
+name = "2L 100x100 q5 via_covering=plugged"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+via_covering = "plugged"
+[quote.observed]
+total = 20.62
+board = 4
+"opt.via_covering" = 16.62
+# promo; JLC desktop-app price would be 18.62
+
+[[quote]]
+name = "2L 120x100 q5 via_covering=untented"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+via_covering = "untented"
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+
+[[quote]]
+name = "2L 120x100 q100 via_covering=untented"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+via_covering = "untented"
+[quote.observed]
+total = 100.9
+engineering = 8
+board = 89.6
+film = 3.3
+
+[[quote]]
+name = "2L 100x100 q5 via_covering=untented"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+via_covering = "untented"
+[quote.observed]
+total = 4
+board = 4
+# promo; JLC desktop-app price would be 2
+
+[[quote]]
+name = "2L 120x100 q5 via_covering=epoxy_filled"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+via_covering = "epoxy_filled"
+[quote.observed]
+total = 65.86
+engineering = 4
+board = 5.8
+"opt.via_covering" = 56.06
+
+[[quote]]
+name = "2L 120x100 q100 via_covering=epoxy_filled"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+via_covering = "epoxy_filled"
+[quote.observed]
+total = 206.44
+engineering = 8
+board = 89.6
+film = 3.3
+"opt.via_covering" = 105.54
+
+[[quote]]
+name = "2L 100x100 q5 via_covering=epoxy_filled"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+via_covering = "epoxy_filled"
+[quote.observed]
+total = 59.54
+board = 4
+"opt.via_covering" = 55.54
+# promo; JLC desktop-app price would be 57.54
+
+[[quote]]
+name = "2L 120x100 q5 castellated=True"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+castellated = true
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+# other JLC fields: {"svc.VAPG": 3.46}
+
+[[quote]]
+name = "2L 120x100 q100 castellated=True"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+castellated = true
+[quote.observed]
+total = 127.4
+engineering = 8
+board = 89.6
+etest = 26.5
+film = 3.3
+# other JLC fields: {"svc.VAPG": 6.29}
+
+[[quote]]
+name = "2L 100x100 q5 castellated=True"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+castellated = true
+[quote.observed]
+total = 4.0
+board = 4
+# other JLC fields: {"svc.VAPG": 3.43}
+# promo; JLC desktop-app price would be 5.43
+
+[[quote]]
+name = "2L 120x100 q5 remove_order_number=True"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 5
+finish = "hasl_leaded"
+remove_order_number = true
+[quote.observed]
+total = 9.8
+engineering = 4
+board = 5.8
+# other JLC fields: {"svc.VAPG": 3.46}
+
+[[quote]]
+name = "2L 120x100 q100 remove_order_number=True"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "120x100"
+qty = 100
+finish = "hasl_leaded"
+remove_order_number = true
+[quote.observed]
+total = 100.9
+engineering = 8
+board = 89.6
+film = 3.3
+# other JLC fields: {"svc.VAPG": 6.29}
+
+[[quote]]
+name = "2L 100x100 q5 remove_order_number=True"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 2
+size = "100x100"
+qty = 5
+finish = "hasl_leaded"
+remove_order_number = true
+[quote.observed]
+total = 4.0
+board = 4
+# other JLC fields: {"svc.VAPG": 3.43}
+# promo; JLC desktop-app price would be 5.43
+
+[[quote]]
+name = "4L 50x51 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "50x51"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 8.0
+board = 8
+# other JLC fields: {"achieveMoney": 66.2, "svc.VAPG": 3.37}
+
+[[quote]]
+name = "4L 51x51 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "51x51"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 8.0
+board = 8
+# other JLC fields: {"achieveMoney": 66.2, "svc.VAPG": 3.37}
+
+[[quote]]
+name = "4L 55x55 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "55x55"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 14.0
+board = 14
+# other JLC fields: {"achieveMoney": 66.2, "svc.VAPG": 3.38}
+
+[[quote]]
+name = "4L 60x60 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "60x60"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 14.0
+board = 14
+# other JLC fields: {"achieveMoney": 66.2, "svc.VAPG": 3.4}
+
+[[quote]]
+name = "4L 70x70 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "70x70"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 14.0
+board = 14
+# other JLC fields: {"achieveMoney": 66.2, "svc.VAPG": 3.43}
+
+[[quote]]
+name = "4L 80x80 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "80x80"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 14.0
+board = 14
+# other JLC fields: {"achieveMoney": 66.2, "svc.VAPG": 3.47}
+
+[[quote]]
+name = "4L 100x50 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x50"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 14.0
+board = 14
+# other JLC fields: {"achieveMoney": 66.2, "svc.VAPG": 3.43}
+
+[[quote]]
+name = "4L 100x60 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "100x60"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 14.0
+board = 14
+# other JLC fields: {"achieveMoney": 66.2, "svc.VAPG": 3.46}
+
+[[quote]]
+name = "4L 102x102 q10"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "102x102"
+qty = 10
+finish = "hasl_leaded"
+[quote.observed]
+total = 14.0
+board = 14
+# other JLC fields: {"achieveMoney": 66.2, "svc.VAPG": 3.57}
+
+[[quote]]
+name = "4L 30x30 q15"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "30x30"
+qty = 15
+finish = "hasl_leaded"
+[quote.observed]
+total = 27.0
+engineering = 25
+board = 1.7
+edge_rounding = 0.3
+# other JLC fields: {"svc.VAPG": 3.34}
+
+[[quote]]
+name = "4L 50x50 q15"
+date = "2026-12-08"
+kind = "pcb"
+[quote.spec]
+layers = 4
+size = "50x50"
+qty = 15
+finish = "hasl_leaded"
+[quote.observed]
+total = 29.7
+engineering = 25
+board = 4.7
+# other JLC fields: {"svc.VAPG": 3.4}

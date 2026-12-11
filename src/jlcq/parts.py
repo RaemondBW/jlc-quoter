@@ -1,0 +1,228 @@
+"""Part lookup: LCSC price ladders + JLC library type, cached on disk for offline use.
+
+Sources (one request each per part, cached; refreshed after `ttl_days`):
+  - LCSC product detail  -> price ladder (USD), stock, package, MOQ, pin count
+  - jlcsearch (tscircuit's mirror of JLC's parts library) -> basic / preferred / extended,
+    JLC's own unit price
+  - JLC's part detail (cart.jlcpcb.com, public) -> JLC's price ladder, the spare parts JLC adds
+    (lossNumber) and its minimum buy (leastNumber), X-ray flag, Standard-only flag, JLC stock
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import urllib.parse
+import urllib.request
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+CACHE = Path(__file__).resolve().parents[2] / ".jlcq-cache" / "parts.json"
+LCSC_URL = "https://wmsc.lcsc.com/ftps/wm/product/detail?productCode={code}"
+JLC_URL = "https://jlcsearch.tscircuit.com/api/search?q={code}&limit=5"
+JLC_DETAIL_URL = "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode={code}"
+UA = "jlcq/0.1 (offline PCB cost estimator)"
+PAUSE_S = 0.3   # between network requests; be polite
+
+
+@dataclass
+class PartInfo:
+    lcsc: str
+    mfr: str = ""
+    description: str = ""
+    package: str = ""
+    type: str = ""                    # basic | preferred | extended | "" (unknown)
+    ladder: list[list[float]] = field(default_factory=list)   # [[min_qty, usd], ...] from LCSC
+    jlc_price: float | None = None    # JLC library unit price
+    stock: int | None = None
+    moq: int = 1
+    pins: int | None = None           # from LCSC "Number of PINs" param, if present
+    tht: bool = False
+    # from JLC's part detail (None = not fetched / not listed)
+    jlc_ladder: list[list[float]] = field(default_factory=list)   # [[min_qty, usd], ...]
+    jlc_loss: int | None = None       # spare parts JLC adds to the order (lossNumber)
+    jlc_least: int | None = None      # JLC's minimum buy when it adds spares (leastNumber)
+    jlc_stock: int | None = None
+    xray: bool = False                # JLC X-rays this part (Standard: X-ray fee per placement)
+    std_only: bool = False            # componentProductType 2: Standard assembly only [guess]
+    jlc_detail: bool = False          # JLC detail was fetched
+    fetched_at: float = 0.0
+    errors: list[str] = field(default_factory=list)
+
+    def price(self, qty: int, source: str = "lcsc") -> float | None:
+        if source == "jlc" and self.jlc_ladder:
+            return _ladder(self.jlc_ladder, qty)
+        if source == "jlc" and self.jlc_price is not None:
+            return self.jlc_price
+        if not self.ladder:
+            return self.jlc_price
+        return _ladder(self.ladder, qty)
+
+    def joints(self) -> tuple[int, bool]:
+        """(solder joints per placement, guessed?)"""
+        if self.pins:
+            # an exposed pad is soldered too: JLC counts SOP-8-EP as 9 pads [measured]
+            ep = 1 if re.search(r"\bSO[A-Z]*-\d+-EP\b|[-_ ]EP\b|EXPOSED", f"{self.package} {self.description}".upper()) else 0
+            return self.pins + ep, False
+        n, guessed = guess_joints(self.package)
+        if guessed and (m := re.search(r"(\d+)\s*(?:POS|PIN|P)\b", self.description.upper())):
+            # FFC/FPC connectors have two soldered mounting tabs besides the contacts [measured: JLC
+            # counts 8POS as 10 pads, 26POS as 28]
+            tabs = 2 if re.search(r"\bFFC\b|\bFPC\b", self.description.upper()) else 0
+            return int(m[1]) + tabs, True
+        return n, guessed
+
+
+def _ladder(ladder: list[list[float]], qty: int) -> float:
+    price = ladder[0][1]                   # below the first break: first-break price
+    for q, p in ladder:
+        if qty >= q:
+            price = p
+    return price
+
+
+def guess_joints(package: str) -> tuple[int, bool]:
+    pkg = (package or "").upper()
+    if re.match(r"^(0201|0402|0603|0805|1206|1210|1812|2010|2512|SOD|SMA|SMB|SMC|LED|DO-)", pkg):
+        return 2, False
+    if m := re.match(r"^(?:SOT-?23|SC-?70|SC-?88|SOT-?363|SOT-?563|SOT-?353)-(\d+)", pkg):
+        return int(m[1]), False
+    if pkg.startswith("SOT-23") or pkg.startswith("SOT-323") or pkg.startswith("SC-70"):
+        return 3, False
+    if pkg.startswith("SOT-223"):
+        return 4, False
+    if pkg.startswith(("SOT-89",)):
+        return 3, False
+    if m := re.search(r"(?:QFN|DFN|LGA|BGA|QFP|SOP|SOIC|TSSOP|MSOP|SSOP|ESOP|HTSSOP|SON|LQFN|WSON|DIP|SIP|HDR|PIN)[A-Z]*-(\d+)", pkg):
+        n = int(m[1])
+        if re.search(r"QFN|DFN|LQFN|SON|ESOP|HTSSOP|WSON|-EP\b", pkg):
+            n += 1                         # exposed pad
+        return n, False
+    if re.match(r"^(SOT-?353|SC-?88A)", pkg):
+        return 5, False
+    if re.match(r"^(SOT-?363|SOT-?563|SOT-?666|SC-?88)", pkg):
+        return 6, False
+    if re.match(r"^(TO-?220|TO-?252|TO-?263|TO-?247|TO-?92|DPAK|D2PAK)", pkg):
+        return 3, True
+    if re.match(r"^CASE-[A-Z]", pkg):          # tantalum case codes (CASE-A-3216-18)
+        return 2, False
+    # an explicit pin count: "SMD-4P", "SMD3528-4P", "HDR-2X5"
+    if m := re.search(r"(\d+)P\b", pkg):
+        return int(m[1]), True
+    if m := re.search(r"-(\d{1,2})$", pkg):    # a short trailing count only, not "-3216" or "-220"
+        return int(m[1]), True
+    return 2, True
+
+
+# ---------------------------------------------------------------------------
+
+def _get_json(url: str, timeout: float = 20) -> dict:
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
+def fetch(code: str) -> PartInfo:
+    code = code.strip().upper()
+    info = PartInfo(lcsc=code, fetched_at=time.time())
+    try:
+        res = _get_json(LCSC_URL.format(code=urllib.parse.quote(code))).get("result")
+        if res:
+            info.mfr = res.get("productModel") or ""
+            info.description = res.get("productNameEn") or ""
+            info.package = res.get("encapStandard") or ""
+            info.ladder = [[int(p["ladder"]), float(p["usdPrice"])] for p in res.get("productPriceList") or []]
+            info.stock = res.get("stockNumber")
+            info.moq = int(res.get("minBuyNumber") or 1)
+            for prm in res.get("paramVOList") or []:
+                if (prm.get("paramNameEn") or "").lower() == "number of pins":
+                    if m := re.match(r"(\d+)", prm.get("paramValueEn") or ""):
+                        info.pins = int(m[1])
+            info.tht = "through hole" in info.package.lower()
+        else:
+            info.errors.append("LCSC: not found")
+    except Exception as e:  # network, JSON, schema
+        info.errors.append(f"LCSC: {e}")
+    time.sleep(PAUSE_S)
+    try:
+        num = int(code.lstrip("C"))
+        comps = _get_json(JLC_URL.format(code=urllib.parse.quote(code))).get("components") or []
+        hit = next((c for c in comps if c.get("lcsc") == num), None)
+        if hit:
+            info.type = "basic" if hit.get("is_basic") else "preferred" if hit.get("is_preferred") else "extended"
+            info.jlc_price = hit.get("price")
+            info.package = info.package or hit.get("package") or ""
+            info.mfr = info.mfr or hit.get("mfr") or ""
+            info.description = info.description or hit.get("description") or ""
+            if (hit.get("package") or "").lower().startswith("plugin"):
+                info.tht = True
+        else:
+            info.errors.append("JLC library: not found (not assemblable from JLC stock?)")
+    except Exception as e:
+        info.errors.append(f"JLC library: {e}")
+    time.sleep(PAUSE_S)
+    try:
+        req = urllib.request.Request(JLC_DETAIL_URL.format(code=urllib.parse.quote(code)),
+                                     headers={"User-Agent": "Mozilla/5.0 (jlcq)", "Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            d = json.loads(r.read().decode()).get("data")
+        if d:
+            _apply_detail(info, d)
+    except Exception as e:
+        info.errors.append(f"JLC detail: {e}")
+    time.sleep(PAUSE_S)
+    return info
+
+
+def _apply_detail(info: PartInfo, d: dict) -> None:
+    info.jlc_detail = True
+    info.jlc_ladder = sorted([int(p["startNumber"]), float(p["productPrice"])]
+                             for p in d.get("prices") or [] if p.get("productPrice") is not None)
+    if info.jlc_ladder:
+        info.jlc_price = info.jlc_ladder[0][1]
+    elif d.get("initialPrice") is not None:
+        info.jlc_price = float(d["initialPrice"])
+    info.jlc_loss = int(d.get("lossNumber") or 0)
+    info.jlc_least = int(d.get("leastNumber") or 0)
+    info.jlc_stock = d.get("stockCount")
+    info.xray = bool(d.get("xrayFlag"))
+    info.std_only = d.get("componentProductType") == 2
+    lib = d.get("componentLibraryType")
+    if not info.type and lib in ("base", "expand"):
+        info.type = "basic" if lib == "base" else "extended"
+    if (d.get("assemblyProcess") or "").upper() == "THT":
+        info.tht = True
+    info.package = info.package or d.get("componentSpecificationEn") or ""
+    info.description = info.description or d.get("describe") or ""
+
+
+class PartDB:
+    def __init__(self, path: Path = CACHE, ttl_days: float = 14, offline: bool = False, refresh: bool = False):
+        self.path, self.ttl, self.offline, self.refresh = path, ttl_days * 86400, offline, refresh
+        self.data: dict[str, dict] = json.loads(path.read_text()) if path.exists() else {}
+        self.fetched: list[str] = []
+
+    def get(self, code: str) -> PartInfo | None:
+        code = code.strip().upper()
+        if not re.fullmatch(r"C\d+", code):
+            return None
+        cached = self.data.get(code)
+        fresh = (cached and time.time() - cached.get("fetched_at", 0) < self.ttl
+                 and cached.get("jlc_detail")
+                 and (cached.get("ladder") or cached.get("jlc_price") is not None))
+        if cached and (self.offline or code in self.fetched or (fresh and not self.refresh)):
+            return PartInfo(**{k: v for k, v in cached.items() if k in PartInfo.__dataclass_fields__})
+        if self.offline:
+            return None
+        info = fetch(code)
+        if cached and info.errors and not info.ladder and not info.jlc_detail:   # keep stale data over a failed fetch
+            return PartInfo(**{k: v for k, v in cached.items() if k in PartInfo.__dataclass_fields__})
+        self.data[code] = asdict(info)
+        self.fetched.append(code)
+        return info
+
+    def save(self) -> None:
+        if self.fetched:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(self.data, indent=1, sort_keys=True))

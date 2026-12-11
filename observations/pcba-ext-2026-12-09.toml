@@ -1,0 +1,151 @@
+# Open-source boards from GitHub, quoted end to end on JLC's quote page and smt-order page,
+# 2026-12-09 (logged in, web price, USD, 5 boards, lead-free HASL, JLC's default options).
+# Each repo ships JLC-ready gerbers + BOM + CPL (KiCad JLCPCB plugin). Only parts JLC actually
+# placed are counted (out-of-stock / shortfall / unmatched lines were "Do not place"), with JLC's
+# own part swaps and pad counts (componentPad) where its library differs from LCSC's data.
+# Standard orders got JLC's two 5 mm edge rails (size includes them).
+# rp2040mc: JLC also added a "Handing fee" of $12.58 (API spreadFee, spreadNeedCharge=true,
+# spreadEconomicTotal=343.4173) that the model does not reproduce, so its total is left out.
+
+[[quote]]
+name = "ext foc stan 5"
+date = "2026-12-09"
+kind = "pcba"
+# nordstream3/FOC: placed parts only, JLC part swaps and [pcba.joints] pad counts applied
+[quote.spec.pcb]
+layers = 4
+size = "99.48x85.21"
+qty = 5
+finish = "hasl_lead_free"
+[quote.spec.pcba]
+tier = "standard"
+qty = 5
+sides = 2
+stencil_sides = 1
+smt_joints = 475
+extra_smt_joints = 867
+tht_joints = 36
+extra_tht_joints = 0
+unique_basic = 40
+unique_extended = 11
+unique_preferred = 1
+parts_cost = 138.46
+xray_components = 1
+[quote.observed]
+setup = 51.5
+stencil = 8.27
+parts = 138.46
+feeder = 80.6
+smt = 5.51
+hand_labor = 3.61
+manual = 2.97
+fixtures = 16.54
+xray = 8.25
+packing = 0.51
+total = 316.22
+"pcb.total" = 13.2
+
+[[quote]]
+name = "ext rp2040mc stan 5"
+date = "2026-12-09"
+kind = "pcba"
+# Twisted-Fields/rp2040-motor-controller: placed parts only, JLC part swaps and [pcba.joints] pad counts applied
+[quote.spec.pcb]
+layers = 4
+size = "114.1x93.25"
+qty = 5
+finish = "hasl_lead_free"
+[quote.spec.pcba]
+tier = "standard"
+qty = 5
+sides = 1
+stencil_sides = 1
+smt_joints = 741
+extra_smt_joints = 1064
+tht_joints = 12
+extra_tht_joints = 2
+unique_basic = 18
+unique_extended = 50
+unique_preferred = 3
+parts_cost = 188.56
+xray_components = 0
+[quote.observed]
+setup = 25.75
+stencil = 8.27
+parts = 188.56
+feeder = 110.05
+smt = 8.11
+hand_labor = 3.61
+manual = 1.02
+packing = 0.51
+"pcb.total" = 36.9
+
+[[quote]]
+name = "ext sweep stan 5"
+date = "2026-12-09"
+kind = "pcba"
+# waffle87/sweep: placed parts only, JLC part swaps and [pcba.joints] pad counts applied
+[quote.spec.pcb]
+layers = 2
+size = "216.92x96.86"
+qty = 5
+finish = "hasl_lead_free"
+[quote.spec.pcba]
+tier = "standard"
+qty = 5
+sides = 2
+stencil_sides = 2
+smt_joints = 474
+extra_smt_joints = 302
+tht_joints = 0
+extra_tht_joints = 0
+unique_basic = 10
+unique_extended = 10
+unique_preferred = 0
+parts_cost = 48.41
+xray_components = 0
+[quote.observed]
+setup = 51.5
+stencil = 16.54
+parts = 48.41
+feeder = 31.0
+smt = 4.54
+packing = 0.53
+total = 152.52
+"pcb.total" = 15.8
+
+[[quote]]
+name = "ext openflops econ 5"
+date = "2026-12-09"
+kind = "pcba"
+# silvervest/OpenFlops-W1D: placed parts only, JLC part swaps and [pcba.joints] pad counts applied
+[quote.spec.pcb]
+layers = 2
+size = "116x94.98"
+qty = 5
+finish = "hasl_lead_free"
+[quote.spec.pcba]
+tier = "economic"
+qty = 5
+sides = 1
+stencil_sides = 1
+smt_joints = 142
+extra_smt_joints = 7
+tht_joints = 4
+extra_tht_joints = 4
+unique_basic = 10
+unique_extended = 4
+unique_preferred = 0
+parts_cost = 34.11
+xray_components = 0
+[quote.observed]
+setup = 8.24
+stencil = 1.55
+parts = 34.11
+feeder = 12.36
+smt = 1.22
+hand_labor = 3.61
+manual = 0.4
+nitrogen = 0.91
+total = 62.4
+"pcb.total" = 10.8

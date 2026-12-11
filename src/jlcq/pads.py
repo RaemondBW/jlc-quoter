@@ -1,0 +1,172 @@
+"""Count each part's solder pads from the design file or the gerbers.
+
+From a KiCad board (`.kicad_pcb`, any version since 5): every footprint's pads, read directly.
+Copper pads only: no mounting holes (np_thru_hole) and no paste-only aperture pads.
+
+From gerbers:
+
+KiCad (6+) and other X2 writers tag every pad on the copper layers with its part and pin
+(`%TO.P,U1,7*%` or `G04 #@! TO.P,U1,7*`). That gives the pads JLC bills per placement, read from
+the board itself instead of guessed from a package name. [measured: matches JLC's componentPad on
+162 of 164 part types across 4 boards]
+
+Counting rules:
+  - pads at the same spot count once: a USB-C receptacle's paired pins (A1/B12) share a pad, and a
+    through-hole pad shows on every copper layer
+  - pieces of one pin that sit close together count once: a thermal pad split into a grid of paste
+    windows or via pads (QFN-56 + EP = 57, not 65)
+  - pads of one pin that are apart count separately: a connector's four shield tabs are 4 pads
+"""
+
+from __future__ import annotations
+
+import re
+import zipfile
+from collections import defaultdict
+from pathlib import Path
+
+MERGE_MM = 1.6           # same-pin pads closer than this are pieces of one pad
+_OBJ_ATTR = re.compile(r"TO\.P,([^,*]+),?([^,*]*)")
+_COORD = re.compile(r"(?:G0?[123])?(?:X(-?\d+))?(?:Y(-?\d+))?(?:I-?\d+)?(?:J-?\d+)?D0?([123])\*")
+_FMT = re.compile(r"%FSLAX\d(\d)Y\d(\d)\*%")
+_MM = re.compile(r"%MO(MM|IN)\*%")
+
+
+def _files(path: str | Path) -> list[tuple[str, str]]:
+    path = Path(path)
+    if path.is_dir():
+        return [(f.name, f.read_text(errors="replace")) for f in sorted(path.rglob("*")) if f.is_file()]
+    with zipfile.ZipFile(path) as z:
+        return [(n, z.read(n).decode(errors="replace")) for n in z.namelist() if not n.endswith("/")]
+
+
+def _pads_in(text: str) -> dict[str, list[tuple[str, float, float]]]:
+    """{ref: [(pin, x_mm, y_mm), ...]} for one gerber file."""
+    out: dict[str, list[tuple[str, float, float]]] = defaultdict(list)
+    scale, to_mm = 1e-6, 1.0
+    if m := _FMT.search(text):
+        scale = 10.0 ** -int(m[1])
+    if (m := _MM.search(text)) and m[1] == "IN":
+        to_mm = 25.4
+    cur: tuple[str, str] | None = None
+    x = y = 0
+    region: list[tuple[int, int]] | None = None
+    for line in text.splitlines():
+        line = line.strip()
+        if m := _OBJ_ATTR.search(line):
+            cur = (m[1], m[2])
+            continue
+        if re.search(r"(%|#@! )TD(\*|\.P\*|,\.P\*)", line):    # delete all / the pin attribute
+            cur = None
+            continue
+        if line.startswith("G36"):
+            region = []
+            continue
+        if line.startswith("G37"):
+            if cur and region:
+                cx = sum(p[0] for p in region) / len(region)
+                cy = sum(p[1] for p in region) / len(region)
+                out[cur[0]].append((cur[1], cx * scale * to_mm, cy * scale * to_mm))
+            region = None
+            continue
+        if line.startswith(("%", "G04")):
+            continue
+        if m := _COORD.fullmatch(line):
+            x = int(m[1]) if m[1] is not None else x
+            y = int(m[2]) if m[2] is not None else y
+            if region is not None:
+                region.append((x, y))
+            elif m[3] == "3" and cur:
+                out[cur[0]].append((cur[1], x * scale * to_mm, y * scale * to_mm))
+    return out
+
+
+def _count(pads: list[tuple[str, float, float]]) -> int:
+    # one node per distinct spot; join spots that share a position or are close pieces of one pin
+    spots: dict[tuple[float, float], set[str]] = defaultdict(set)
+    for pin, x, y in pads:
+        spots[(round(x, 2), round(y, 2))].add(pin)
+    keys = list(spots)
+    parent = list(range(len(keys)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(len(keys)):
+        for j in range(i + 1, len(keys)):
+            (xi, yi), (xj, yj) = keys[i], keys[j]
+            if spots[keys[i]] & spots[keys[j]] - {""} and (xi - xj) ** 2 + (yi - yj) ** 2 < MERGE_MM ** 2:
+                parent[find(i)] = find(j)
+    return len({find(i) for i in range(len(keys))})
+
+
+def _sexpr(text: str) -> list:
+    """Parse an S-expression file into nested lists of strings."""
+    tok = re.compile(r'\s*(?:(\()|(\))|"((?:[^"\\]|\\.)*)"|([^\s()"]+))')
+    stack: list[list] = [[]]
+    pos, n = 0, len(text)
+    while pos < n:
+        m = tok.match(text, pos)
+        if not m or m.end() == pos:
+            break
+        pos = m.end()
+        if m[1]:
+            stack.append([])
+        elif m[2]:
+            done = stack.pop()
+            stack[-1].append(done)
+        elif m[3] is not None:
+            stack[-1].append(m[3].replace('\\"', '"'))
+        elif m[4] is not None:
+            stack[-1].append(m[4])
+    return stack[0]
+
+
+def count_pads_kicad(path: str | Path) -> dict[str, int]:
+    """{reference: solder pads} from a .kicad_pcb file."""
+    root = _sexpr(Path(path).read_text(errors="replace"))
+    board = root[0] if root and isinstance(root[0], list) else root
+    out: dict[str, int] = {}
+    for fp in board:
+        if not (isinstance(fp, list) and fp and fp[0] in ("footprint", "module")):
+            continue
+        ref = ""
+        pads: list[tuple[str, float, float]] = []
+        for node in fp:
+            if not isinstance(node, list) or not node:
+                continue
+            if node[0] == "property" and len(node) > 2 and node[1] == "Reference":
+                ref = node[2]
+            elif node[0] == "fp_text" and len(node) > 2 and node[1] == "reference":
+                ref = node[2]
+            elif node[0] == "pad" and len(node) > 2:
+                if node[2] not in ("smd", "thru_hole"):
+                    continue                    # np_thru_hole: a mounting hole; connect: no solder
+                layers = next((x[1:] for x in node if isinstance(x, list) and x and x[0] == "layers"), [])
+                if not any(l.endswith(".Cu") for l in layers):
+                    continue                    # paste-only aperture pad (split thermal-pad paste)
+                at = next((x for x in node if isinstance(x, list) and x and x[0] == "at"), ["at", "0", "0"])
+                pads.append((node[1], float(at[1]), float(at[2])))
+        if ref and pads:
+            out[ref] = _count(pads)
+    return out
+
+
+def count_pads(path: str | Path) -> dict[str, int]:
+    """{reference: solder pads} from a .kicad_pcb file, or a gerber zip or folder. Empty if the
+    gerbers carry no pad attributes (older or non-X2 exports)."""
+    if str(path).endswith(".kicad_pcb"):
+        return count_pads_kicad(path)
+    best: dict[str, int] = {}
+    for name, text in _files(path):
+        if "TO.P," not in text or re.search(r"\.(drl|xln|exc)$", name, re.I):
+            continue
+        if re.search(r"TF\.FileFunction,(Soldermask|Paste|Legend)", text) or \
+                re.search(r"(mask|paste|silk)", name, re.I):
+            continue                     # copper layers only: paste splits pads, mask merges them
+        for ref, pads in _pads_in(text).items():
+            best[ref] = max(best.get(ref, 0), _count(pads))
+    return best

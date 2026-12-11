@@ -1,0 +1,11 @@
+# Example order: 4-layer board with assembly from a BOM.
+[pcb]
+layers = 4
+size = "60x40"
+qty = 10
+finish = "enig"
+
+[pcba]
+tier = "economic"
+qty = 10
+bom = "bom.csv"      # relative to this file; LCSC numbers are looked up + cached

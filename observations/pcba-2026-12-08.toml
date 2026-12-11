@@ -1,0 +1,26 @@
+# Assembly quotes captured from cart.jlcpcb.com/smt-order (logged in, web price, USD) on 2026-12-08.
+# Board: probe-boards/pcba/pcba-r100 (100 x 0603 C25804 10k, top side). Stopped before "Save to cart".
+
+[[quote]]
+name = "pcba-r100 economic q15"
+gerber = "pcba/pcba-r100.zip"
+date = "2026-12-08"
+kind = "pcba"
+[quote.spec.pcb]
+size = "50x50"
+qty = 15
+finish = "hasl_lead_free"
+[quote.spec.pcba]
+tier = "economic"
+qty = 15
+smt_joints = 200
+unique_basic = 1
+parts_cost = 1.95       # JLC: 1500 pcs @ 0.0013, no attrition added
+nitrogen = true         # was selected on this project
+[quote.observed]
+total = 17.92           # Economic PCBA price incl. components (PCB price was 9.00, matches model)
+setup = 8.24
+stencil = 1.55
+smt = 5.10              # 3000 joints @ 0.0017 (JLC also reports padShowMoney 4.50)
+parts = 1.95
+nitrogen = 1.08
