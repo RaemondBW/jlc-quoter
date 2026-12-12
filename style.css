@@ -71,3 +71,8 @@ td small{display:block;color:var(--muted);font-size:11px}th{font-size:12px;backg
  .pick>span:last-child{grid-column:3;grid-row:1/3;font-size:12px}
  .choice small{font-size:11px}
 }
+.stock{display:flex;gap:8px 24px;flex-wrap:wrap;background:var(--tint);padding:16px;border-radius:8px;margin-top:18px;font-size:14px}
+.stock p,.stock ul{width:100%;margin:0;overflow-wrap:anywhere}
+#batch{display:flex;flex-wrap:wrap;gap:12px}#batch button{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
+.lookup{display:block;margin:15px 0;font-size:14px}
+@media(max-width:630px){.actions{flex-wrap:wrap;justify-content:end}}

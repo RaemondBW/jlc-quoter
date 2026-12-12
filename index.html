@@ -6,9 +6,10 @@
 <main>
 <header>
 <div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="4"><path d="M2 10h12l6-6h14M2 18h16l6-6h10M2 26h20l6-6h6"/></g><circle cx="30" cy="29" r="4" fill="#df6438"/></svg>Trace</div>
-<div class="actions"><button id="export" disabled>Export CSV <span>↓</span></button><button id="import">Read design <span>↗</span></button></div>
+<div class="actions"><button id="json" disabled>JSON ↓</button><button id="export" disabled>Export CSV <span>↓</span></button><button id="import">Read design <span>↗</span></button></div>
 </header>
 <div id="notice" role="status"></div>
+<div id="batch"></div>
 <section id="report" hidden>
 <div class="identity"><button id="thumb" aria-label="Inspect board layout" hidden></button><div class="title"><div class="micro" id="status"></div><h1 id="project"></h1><div id="spec"></div></div><div class="price"><div class="micro" id="caption"></div><strong id="total"></strong><div id="each"></div></div></div>
 <div class="flex" id="scenario" hidden></div><div id="insight"></div>
@@ -20,10 +21,11 @@
 </main>
 <dialog id="dialog"><form id="files">
 <div class="flex"><h2>Read a design</h2><button id="close" type="button" aria-label="Close">×</button></div>
-<p>Drop the production files together, or select them below. Files stay on this computer. Include a unit_price column in the BOM. This site cannot read the CLI parts cache. Missing prices give a partial total.</p>
+<p>Drop the production files together, or select them below. Files stay on this computer. Online lookup sends only LCSC part numbers to the pricing service or JLCSearch. BOM prices override catalog prices.</p>
 <label class="drop" id="drop">Choose design and assembly files
 <input id="picker" type="file" multiple accept=".zip,.kicad_pcb,.csv">
 <span>Gerber ZIP or KiCad board, optional BOM and placements CSV</span></label>
+<label class="lookup"><input id="lookup" type="checkbox" checked> Look up LCSC parts online</label>
 <div id="picked"></div>
 
 <p id="fileerror" role="alert"></p><button class="primary" id="load">Create report ↗</button>
