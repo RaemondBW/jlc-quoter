@@ -20,10 +20,9 @@ worker.onerror = event=>{
   requests.clear();
 };
 
-const pricingEndpoint = ""; // Configured by scripts/build_pages.py
 const partCache=new Map();
 async function supplier(url){
-  const res=await fetch(url,{credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
+  const res=await fetch(url,{credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(12000)});
   if(!res.ok)throw Error("Supplier lookup failed");
   return res.json();
 }
@@ -31,20 +30,13 @@ async function partInfo(code){
   if(!/^C[1-9][0-9]{0,11}$/.test(code))return null;
   const cached=partCache.get(code);
   if(cached && Date.now()/1000-cached.fetched_at<900)return cached;
-  let info;
-  if(pricingEndpoint){
-    info=await supplier(pricingEndpoint+"/parts/"+code).catch(()=>null);
-    if(info?.lcsc!==code)info=null;
-  }
-  if(!info){
-    const data=await supplier("https://jlcsearch.tscircuit.com/api/search?q="+code+"&limit=5").catch(()=>null);
-    const m=data?.components?.find(c=>String(c.lcsc)===code.slice(1));
-    if(!m)return null;
-    info={lcsc:code,mfr:m.mfr||"",description:m.description||"",package:m.package||"",
-      type:m.is_basic?"basic":m.is_preferred?"preferred":"extended",std_only:m.is_standard_only,
-      jlc_price:m.price>0?Number(m.price):null,tht:/^plugin/i.test(m.package),jlc_detail:false,
-      jlc_stock:null,mirror_stock:m.stock,stock_checked_at:m.stock_checked_at,fetched_at:Date.now()/1000};
-  }
+  const data=await supplier("https://jlcsearch.tscircuit.com/api/search?q="+code+"&limit=5").catch(()=>null);
+  const m=data?.components?.find(c=>String(c.lcsc)===code.slice(1));
+  if(!m)return null;
+  const info={source:"JLCSearch",lcsc:code,mfr:m.mfr||"",description:m.description||"",package:m.package||"",
+    type:m.is_basic?"basic":m.is_preferred?"preferred":"extended",std_only:m.is_standard_only,
+    jlc_price:Number.isFinite(+m.price)&&m.price>0?Number(m.price):null,tht:/^plugin/i.test(m.package),jlc_detail:false,
+    jlc_stock:null,mirror_stock:m.stock,stock_checked_at:m.stock_checked_at,fetched_at:Date.now()/1000};
   partCache.set(code,info);
   return info;
 }
