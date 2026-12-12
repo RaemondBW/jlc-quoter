@@ -54,9 +54,20 @@ For a customer panel the unit may be one panel. Check settings.panel and count.
 out_of_stock includes insufficient supplies for the purchase including spares.
 unknown_stock is unverified, never guaranteed available. Mirror-only results
 lack verified JLC inventory and may lack breaks, X-ray and spare requirements.
-available_assembly recalculates after removing whole short lines, including
+With includeAlternatives (default), inspect three results:
+- full_assembly.total is null if prices are missing. subtotal includes all placement fees.
+- bare_pcb.total is a separate fabrication quote without assembly-added rails.
+- available_assembly.total removes whole short or unpriced lines and recalculates
 tier and setup. Check its incomplete and unknown_stock fields before quoting.
 hand_solder entries list part, refs, quantity to place, required purchase and
-stock. Manual labor and omitted parts are excluded from that alternative.
+stock, and reasons (unpriced or insufficient_stock). Manual labor and omitted parts are excluded from that alternative.
 Check catalog timestamps before relying on stock. The in-page cache lasts
 15 minutes. JSON downloads contain sensitive geometry and identifiers.
+
+
+JLCSearch quantity tiers are applied to the purchase including spares.
+Dated stock expires after 72 hours. C18212911 and C356849 have dated JLC
+reference records for Standard assembly and X-ray eligibility. A reference
+price is an estimate, including when a part cannot be ordered. Upload an
+optional parts.json (PartInfo records keyed by C numbers) alongside designs
+to provide local stock, prices and restrictions. The JSON stays in the browser.

@@ -26,7 +26,8 @@ def build(dest: Path, runtime: Path):
     html = (WEB / "index.html").read_text().replace("<!-- browser runtime -->", '<script src="browser.js"></script>')
     html = html.replace("Local workspace", "In-browser workspace").replace(
         "Component prices come from the local parts cache or the BOM.",
-        "Online lookup sends only LCSC part numbers to JLCSearch. Prices are estimates and stock is unverified. BOM prices override catalog prices.")
+        "Online lookup sends only LCSC part numbers to JLCSearch. Stock may be unknown. Optionally add a local parts catalog JSON. BOM prices override catalog prices.")
+    html = html.replace('accept=".zip,.kicad_pcb,.csv"', 'accept=".zip,.kicad_pcb,.csv,.json"')
     html = html.replace("<!-- lookup -->", '<label class="lookup"><input id="lookup" type="checkbox" checked> Look up LCSC parts online</label>')
     (dest / "index.html").write_text(html)
     with zipfile.ZipFile(dest / "engine.zip", "w", compression=zipfile.ZIP_DEFLATED) as z:

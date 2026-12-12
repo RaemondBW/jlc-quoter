@@ -55,3 +55,28 @@ def test_no_stock_and_no_prices_are_distinct(browser):
     assert alt["pcba"] is None and len(alt["hand_solder"]) == 2
     q = browser("report", files=files(), assembly="standard", includeAlternatives=False)
     assert "available_assembly" not in q and q["assembly_tier"] == "standard"
+
+
+def test_automatic_unpriced_fallback_and_bare_board(browser):
+    q = browser("report", files=files(), catalog={"C234": {"std_only": True}})
+    assert q["full_assembly"]["total"] is None
+    assert q["full_assembly"]["subtotal"] == q["total"]
+    assert q["assembly_tier"] == "standard"
+    alt = q["available_assembly"]
+    assert not alt["incomplete"] and alt["assembly_tier"] == "economic"
+    assert alt["hand_solder"][0]["reasons"] == ["unpriced"]
+    assert alt["unknown_stock"] == ["C123"]
+
+
+def test_unpriced_unnamed_lines_and_all_omitted(browser):
+    data = files()
+    data["bom"] = base64.b64encode(b"comment,designator,unit_price\nchip,U1,\nchip,U2,1.25\n,U3,\n").decode()
+    q = browser("report", files=data)
+    alt = q["available_assembly"]
+    assert [p["refs"] for p in alt["parts"]] == [["U2"]]
+    assert [p["refs"] for p in alt["hand_solder"]] == [["U1"], ["U3"]]
+    data["bom"] = base64.b64encode(b"part,qty\nC111,2\n").decode()
+    q = browser("report", files=data, catalog={"C111":{"jlc_stock":0}})
+    assert q["available_assembly"]["total"] == q["bare_pcb"]["total"]
+    assert q["available_assembly"]["pcba"] is None
+    assert q["available_assembly"]["hand_solder"][0]["reasons"] == ["unpriced", "insufficient_stock"]

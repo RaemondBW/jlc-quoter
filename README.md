@@ -88,6 +88,17 @@ pass a local PartInfo catalog through the agent interface.
 Only confirmed JLC stock counts drive shortage estimates. A missing stock
 count stays unknown. No private CLI cache is bundled.
 
+The cost breakdown automatically compares full assembly, assembly excluding
+short or unpriced BOM lines, and bare fabrication. Missing prices leave the
+full estimate partial. Unknown inventory stays in the reduced estimate and
+is flagged. Check the hand-solder list for quantities and references.
+
+You can drop a local `parts.json` from the CLI cache alongside the boards.
+Only matching BOM entries are included in the report. Inventory with a
+timestamp expires after 72 hours. Browser estimates include dated JLC data
+for C18212911 and C356849, including Standard-only and X-ray flags. These
+records are snapshots. Verify availability before ordering.
+
 See [the agent interface](src/jlcq/web/llms.txt) for single and batch quotes,
 the JSON report, and how to pass a local catalog. The browser caches successful
 lookups in memory for 15 minutes.

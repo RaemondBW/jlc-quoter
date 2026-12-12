@@ -116,8 +116,9 @@ def _group_rows(rows):
             seen.add(ref)
         key = code or i
         if key not in groups:
-            groups[key] = (code, part, dict(r), [], set())
+            groups[key] = (code, part, dict(r, _indices=[]), [], set())
         _, _, first, all_refs, sides = groups[key]
+        first["_indices"].append(i)
         for field in ("type", "joints", "mount", "unit_price", "moq", "extra", "xray"):
             if r.get(field) and first.get(field) and r[field] != first[field]:
                 raise ValueError(f"{part}: conflicting {field} in BOM")
