@@ -197,8 +197,8 @@ function parts(){
   const extra=p.buy-p.per_board*report.count;
   const canFind=p.refs?.some(ref=>report.artwork?.pads.some(pad=>pad[7]===ref));
   return `<tr><td>${canFind?`<button class="locate" data-locate="${i}">${esc(p.part)} ↗</button>`:esc(p.part)}
-   <small>${esc(p.desc)} · ${esc(p.type)} · ${esc(p.mount.toUpperCase())}</small>
-   <small>${esc(p.refs?.join(", ")||"")} · ${p.stock!=null?p.stock+" in stock · ":""}${p.joints} joints via ${esc(p.joints_from)}</small></td>
+   <small>${esc(p.desc)} · ${esc(p.type)} · ${esc(p.mount.toUpperCase())}${p.standard_only?" · Standard only":""}${p.xray?" · X-ray":""}</small>
+   <small>${esc(p.refs?.join(", ")||"")} · ${p.stock!=null?esc(p.stock)+" in stock"+(p.stock_checked_at?" as of "+esc(String(p.stock_checked_at).slice(0,10)):"")+" · ":""}${p.joints} joints via ${esc(p.joints_from)}</small></td>
    <td>${p.per_board}</td><td>${extra}</td><td>${p.buy}</td>
    <td>${p.price_from==="none"?"—":"$"+p.unit.toFixed(5)}<small>${esc(p.price_from)}</small></td>
    <td>${p.price_from==="none"?"Unpriced":p.cost<.01&&p.cost>0?"$"+p.cost.toFixed(5):money(p.cost)}</td></tr>`;
@@ -209,14 +209,23 @@ function parts(){
  <p class="foot">Totals use unrounded unit prices. Linked part numbers locate pads on the board.</p>`;
 }
 function availability(){
- const alt=report.available_assembly;
- if(!alt||!report.parts.length||report.example)return "";
- const unknown=alt.unknown_stock.length;
- const missing=alt.hand_solder.map(p=>`<li>${esc(p.part)} · ${p.quantity} placements · ${p.stock} stocked / ${p.required} required<br>${esc(p.refs.join(", "))}</li>`).join("");
- return `<div class="stock"><strong>Full BOM${report.incomplete?" subtotal":""} · ${money(report.total)}</strong>
- ${missing?`<strong>${unknown?"Excluding known shortages":"Available assembly"}${alt.incomplete?" subtotal":""} · ${money(alt.total)}</strong>
- <p>${esc(alt.assembly_tier?pretty(alt.assembly_tier)+" assembly":"Bare boards")}. Hand solder these lines separately. Parts and manual labor are excluded from this alternative.</p><ul>${missing}</ul>`:""}
- <p>${unknown?unknown+" part numbers have unverified stock.":"No other known shortages at lookup time."}</p></div>`;
+ const alt=report.available_assembly, bare=report.bare_pcb;
+ if(!alt||!bare||!report.parts.length||report.example)return "";
+ const missing=alt.hand_solder.map(p=>{
+  const why=p.reasons.map(reason=>reason==="unpriced"?"No price":p.stock+" in stock, "+p.required+" needed").join(" · ");
+  return `<li><b>${esc(p.part)}</b> · ${p.quantity} placements · ${esc(why)}<br>${esc(p.refs.join(", "))}</li>`;
+ }).join("");
+ const card=(title,total,note)=>`<div><span>${title}</span><strong>${money(total)}</strong><small>${note}</small></div>`;
+ const tier=alt.assembly_tier?pretty(alt.assembly_tier)+" assembly":"Bare boards only";
+ return `<section class="stock" aria-label="Order estimates">
+ <div class="estimates">
+ ${card("Full assembly"+(report.incomplete?" · partial":""),report.total,report.incomplete?"Subtotal · "+report.missing_prices.length+" unpriced":pretty(report.tier)+" assembly")}
+ ${card("Excluding shortages & unpriced",alt.total,tier+" · "+alt.hand_solder.length+" lines removed")}
+ ${card("Bare PCB",bare.total,"Fabrication only")}
+ </div>
+ ${missing?`<details open><summary>Source and hand solder separately · ${alt.hand_solder.length}</summary>
+ <p>The second estimate excludes these parts and manual labor.</p><ul>${missing}</ul></details>`:""}
+ <p>${alt.unknown_stock.length?alt.unknown_stock.length+" retained part numbers have unverified stock. Confirm availability before ordering.":"Stock is a snapshot. Confirm availability before ordering."}</p></section>`;
 }
 function fees(){
  const cats=categories();
@@ -325,7 +334,7 @@ function render(data,update=false){
  $("each").textContent=`${data.count} ${unit()}${data.count===1?"":"s"} · ${money(data.total/data.count)} each`;
  const saving=data.switches.filter(s=>!s.optional&&s.delta>0&&typeof s.current!=="boolean").sort((a,b)=>b.delta-a.delta)[0];
  let text;
- if(data.incomplete)text=`Missing prices for ${esc(data.missing_prices.join(", "))}. All subtotals and comparisons exclude those parts. Add unit_price to the BOM and read the design again.`;
+ if(data.incomplete)text=`Missing prices for ${esc(data.missing_prices.join(", "))}. The full subtotal still includes placement fees. ${data.available_assembly?"Cost breakdown also shows the price without those placements.":"Add unit_price to the BOM to complete the estimate."}`;
  else if(window.savedReport&&edits.length){text="Saved report · One change at a time. Reset to try a different feature."}
  else if(saving){
   const alt=saving.options[0];
@@ -347,6 +356,12 @@ $("export").onclick=()=>{
  for(const c of categories())for(const l of c.items)rows.push([c.name,l.label,l.note,l.amount]);
  rows.push(["Component","Description","References","Per board","Extra","Bought","Unit price","Cost","Source"]);
  for(const l of report.parts)rows.push([l.part,l.desc,l.refs.join(" "),l.per_board,l.buy-l.per_board*report.count,l.buy,l.price_from==="none"?"":l.unit,l.price_from==="none"?"Unpriced":l.cost,l.price_from]);
+ if(report.available_assembly){
+  rows.push(["Order option","USD"],["Full assembly",report.full_assembly.total??"Incomplete"],
+   ["Excluding shortages and unpriced parts",report.available_assembly.total],["Bare PCB",report.bare_pcb.total],
+   ["Hand solder","References","Quantity","Reasons"]);
+  for(const p of report.available_assembly.hand_solder)rows.push([p.part,p.refs.join(" "),p.quantity,p.reasons.join(", ")]);
+ }
  for(const w of report.warnings)rows.push(["Note",w]);
  const csv=rows.map(row=>row.map(v=>'"'+(typeof v==="string"?v.replace(/^[\s]*[=+@-]/,"'$&"):String(v)).replaceAll('"','""')+'"').join(",")).join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="trace.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
@@ -361,12 +376,14 @@ async function request(data,method="report"){
 let picked=[];
 function groupFiles(){
  const groups=new Map();
+ const catalog=picked.find(p=>p.key==="catalog")?.records;
  const multiple=picked.some(({key},i)=>picked.slice(0,i).some(f=>f.key===key));
  if(multiple&&!window.jlcq)throw Error("Use one design at a time in the local app.");
  for(const {file,key} of picked){
+  if(key==="catalog")continue;
   const stem=file.name.replace(/\.[^.]+$/,"").replace(/[-_ .](gerbers?|bom|cpl|pos|positions|placements|pick.?and.?place)$/i,"");
   const id=multiple?stem.toLowerCase():"single";
-  if(!groups.has(id))groups.set(id,{files:{},name:stem,lookupParts:$("lookup")?.checked||false});
+  if(!groups.has(id))groups.set(id,{files:{},catalog,name:stem,lookupParts:$("lookup")?.checked||false});
   const group=groups.get(id);
   if(group.files[key])throw Error("Duplicate "+key+" file for "+stem);
   group.files[key]=file;
@@ -403,15 +420,21 @@ $("json").onclick=()=>{
 async function choose(files){
  try{
   for(const file of files){
-   let key;
-   if(/\.zip$/i.test(file.name))key="gerbers";
+   let key,records;
+   if(window.jlcq&&/\.json$/i.test(file.name)){
+    key="catalog";
+    const parsed=JSON.parse(await file.text());
+    records=parsed.catalog||parsed;
+    if(!Object.keys(records).some(code=>/^C[0-9]+$/.test(code)))throw Error("Use a parts catalog JSON keyed by LCSC number.");
+    picked=picked.filter(p=>p.key!=="catalog");
+   }else if(/\.zip$/i.test(file.name))key="gerbers";
    else if(/\.kicad_pcb$/i.test(file.name))key="design";
    else if(/\.csv$/i.test(file.name)){
     const header=(await file.slice(0,2048).text()).split(/\r?\n/)[0];
     key=/mid[ _-]?x|pos[ _-]?x|center[ _-]?x|rotation/i.test(header)?"cpl":"bom";
    }else throw Error("Use a ZIP, KiCad board or CSV.");
    picked=picked.filter(p=>p.file.name!==file.name);
-   picked.push({key,file});
+   picked.push({key,file,records});
   }
   $("picked").innerHTML=picked.map(({key,file},i)=>`<div class="flex"><span>${key.toUpperCase()} · ${esc(file.name)}</span><button type="button" data-remove="${i}" aria-label="Remove ${key}">×</button></div>`).join("");
   $("picked").querySelectorAll("button").forEach(btn=>btn.onclick=()=>{picked.splice(+btn.dataset.remove,1);choose([])});

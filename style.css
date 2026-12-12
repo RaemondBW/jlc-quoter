@@ -76,3 +76,8 @@ td small{display:block;color:var(--muted);font-size:11px}th{font-size:12px;backg
 #batch{display:flex;flex-wrap:wrap;gap:12px}#batch button{padding:8px 12px;border:1px solid var(--line);border-radius:8px}
 .lookup{display:block;margin:15px 0;font-size:14px}
 @media(max-width:630px){.actions{flex-wrap:wrap;justify-content:end}}
+.estimates{display:grid;width:100%;grid-template-columns:repeat(3,1fr);gap:16px}
+.estimates strong{display:block;font-size:22px;letter-spacing:-.5px}
+.estimates small{color:var(--muted)}
+.stock details{width:100%}.stock summary{padding:10px 0;font-weight:600}.stock ul{padding:8px 20px}
+@media(max-width:660px){.estimates{grid-template-columns:1fr;gap:10px}.estimates>div{display:grid;grid-template-columns:1fr auto;align-items:center}.estimates small{grid-column:1/-1}.estimates strong{font-size:18px}}

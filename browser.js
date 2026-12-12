@@ -26,17 +26,71 @@ async function supplier(url){
   if(!res.ok)throw Error("Supplier lookup failed");
   return res.json();
 }
+// A dated JLC detail response fills gaps for known assembly exceptions.
+// Inventory expires separately from the part's assembly requirements.
+const referenceParts={
+  C18212911:{std_only:true,xray:false,jlc_loss:0,jlc_least:2,jlc_stock:0,
+    jlc_ladder:[[1,.0397],[100,.0205]],mfr:"KS-2P02B01-02"},
+  C356849:{std_only:true,xray:true,jlc_loss:0,jlc_least:1,jlc_stock:469,
+    jlc_ladder:[[1,7.7712],[10,7.6013],[16,7.1716]],mfr:"E73-2G4M08S1C"}
+};
+const referenceDate="2026-12-12T03:07:18Z";
+const freshStock=stamp=>{
+  const age=Date.now()-Date.parse(stamp);
+  return age>=0&&age<72*3600000;
+};
+function mergePart(code,mirror={},local={}){
+  const reference=referenceParts[code];
+  const part={...mirror,lcsc:code};
+  if(reference){
+    const {jlc_stock,jlc_ladder,...rules}=reference;
+    Object.assign(part,rules,{jlc_detail:true,type:"extended",detail_checked_at:referenceDate});
+    if(!part.jlc_price || Date.parse(part.price_checked_at||"")<Date.parse(referenceDate)){
+      Object.assign(part,{source:"JLC snapshot",jlc_ladder,jlc_price:jlc_ladder[0][1],price_checked_at:referenceDate});
+    }
+    if(freshStock(referenceDate) && (part.jlc_stock==null || Date.parse(part.stock_checked_at)<Date.parse(referenceDate))){
+      Object.assign(part,{jlc_stock,stock_checked_at:referenceDate});
+    }
+  }
+  if(local.jlc_price!=null && !local.jlc_ladder)delete part.jlc_ladder;
+  if(local.jlc_stock!=null && (!Number.isSafeInteger(local.jlc_stock)||local.jlc_stock<0))
+    throw Error("Invalid stock count for "+code);
+
+  if(local.jlc_stock!=null)part.stock_checked_at=local.stock_checked_at||
+    (local.fetched_at?new Date(local.fetched_at*1000).toISOString():null);
+  Object.assign(part,local,{lcsc:code});
+  if(local.jlc_price!=null||local.jlc_ladder?.length)part.source="Local catalog";
+  if(part.stock_checked_at&&!freshStock(part.stock_checked_at))part.jlc_stock=null;
+  return part;
+}
+function priceBreaks(text){
+  const ladder=[];
+  for(const range of String(text||"").split(",")){
+    const match=/^(\d+)-\d*:(\d+(?:\.\d+)?)$/.exec(range.trim());
+    if(!match||+match[1]<1||+match[2]<=0)return [];
+    ladder.push([+match[1],+match[2]]);
+  }
+  return ladder.sort((a,b)=>a[0]-b[0]);
+}
 async function partInfo(code){
-  if(!/^C[1-9][0-9]{0,11}$/.test(code))return null;
+  if(typeof code!=="string"||!/^C[1-9][0-9]{0,11}$/.test(code))return null;
   const cached=partCache.get(code);
-  if(cached && Date.now()/1000-cached.fetched_at<900)return cached;
-  const data=await supplier("https://jlcsearch.tscircuit.com/api/search?q="+code+"&limit=5").catch(()=>null);
-  const m=data?.components?.find(c=>String(c.lcsc)===code.slice(1));
-  if(!m)return null;
-  const info={source:"JLCSearch",lcsc:code,mfr:m.mfr||"",description:m.description||"",package:m.package||"",
-    type:m.is_basic?"basic":m.is_preferred?"preferred":"extended",std_only:m.is_standard_only,
-    jlc_price:Number.isFinite(+m.price)&&m.price>0?Number(m.price):null,tht:/^plugin/i.test(m.package),jlc_detail:false,
-    jlc_stock:null,mirror_stock:m.stock,stock_checked_at:m.stock_checked_at,fetched_at:Date.now()/1000};
+  if(cached && Date.now()/1000-cached.fetched_at<900)return mergePart(code,cached);
+  const exact=data=>data?.components?.find(c=>String(c.lcsc)===code.slice(1));
+  const [summary,detail]=await Promise.all([
+    supplier("https://jlcsearch.tscircuit.com/api/search?q="+code+"&limit=5").then(exact).catch(()=>null),
+    supplier("https://jlcsearch.tscircuit.com/components/list?search="+code+"&json=true").then(exact).catch(()=>null)
+  ]);
+  const m=summary||detail;
+  if(!m&&!referenceParts[code])return null;
+  const ladder=priceBreaks(detail?.price);
+  const count=summary?.stock;
+  const info=mergePart(code,{source:"JLCSearch",mfr:m?.mfr||"",description:m?.description||"",package:m?.package||"",
+    type:m?.is_basic?"basic":m?.is_preferred?"preferred":m?"extended":"",std_only:m?.is_standard_only,
+    jlc_price:ladder[0]?.[1]??(Number.isFinite(+summary?.price)&&summary.price>0?Number(summary.price):null),
+    jlc_ladder:ladder,price_checked_at:detail?.price_checked_at,tht:/^plugin/i.test(m?.package),jlc_detail:false,
+    jlc_stock:Number.isSafeInteger(count)&&count>=0&&freshStock(summary.stock_checked_at)?count:null,
+    mirror_stock:count,stock_checked_at:summary?.stock_checked_at,fetched_at:Date.now()/1000});
   partCache.set(code,info);
   return info;
 }
@@ -77,8 +131,14 @@ async function runQuote(options={}){
   if(input.files)input.files=await encodeFiles(input.files);
   if(input.quantity!==undefined)input.qty=input.quantity;
   delete input.quantity;
-  const ids=input.lookupParts&&input.files?.bom?await invoke("codes",{bom:input.files.bom}):[];
-  const catalog={...await lookupCodes(ids),...input.catalog};
+  const ids=input.files?.bom?await invoke("codes",{bom:input.files.bom}):[];
+  const online=input.lookupParts?await lookupCodes(ids):{};
+  const catalog={};
+  for(const code of ids){
+    if(online[code]||referenceParts[code]||input.catalog?.[code]){
+      catalog[code]=mergePart(code,online[code],input.catalog?.[code]);
+    }
+  }
   const result=await invoke("report",{...input,catalog});
   if(!input.example)lastInput=input;
   return result;
