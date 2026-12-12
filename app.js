@@ -2,22 +2,6 @@
 const $ = id => document.getElementById(id);
 const money = n => n.toLocaleString("en-US",{style:"currency",currency:"USD"});
 const escapeText = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const paths = {
-  reset:"M3 11a9 9 0 1 1 2 7M3 4v7h7", upload:"M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5",
-  download:"M12 3v13m-5-5 5 5 5-5M3 16v5h18v-5", search:"M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0", down:"m6 9 6 6 6-6"
-};
-const icon = name => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
-document.querySelectorAll("[data-icon]").forEach(el=>el.innerHTML=icon(el.dataset.icon));
-const groups = [
- ["Fabrication","Board specifications","base_material thickness color silk_color finish outer_copper_oz inner_copper_oz material brand"],
- ["Fabrication","Vias & routing","min_via via_covering via_plating via_in_pad min_hole_mm min_trace_mm impedance impedance_tolerance"],
- ["Fabrication","Edge features & machining","outline_tolerance castellated gold_fingers gold_fingers_bevel blind_slots countersink edge_plating press_fit backdrill"],
- ["Fabrication","Panel layout","panel designs panel_x panel_y panel_spacing_mm rails rail_mm no_xout"],
- ["Assembly","Assembly process","tier sides stencil_sides edge_rails nitrogen confirm_placement flex"],
- ["Assembly","Components & placement","parts_cost smt_joints tht_joints unique_basic unique_extended unique_preferred xray_components pre_reflow_joints extra_smt_joints extra_tht_joints"],
- ["Extras","Testing & reports","flying_probe kelvin_test impedance_report inspection_report confirm_production_file auto_confirm_file"],
- ["Extras","Marking & packaging","product_type appearance silkscreen_tech remove_order_number ul_marking barcode_2d package_box paper_between humidity_card"]
-];
 const labels = {
  width_mm:"Width",height_mm:"Height",qty:"Quantity",thickness:"PCB thickness",color:"Solder mask",silk_color:"Silkscreen color",
  finish:"Surface finish",outer_copper_oz:"Outer copper",inner_copper_oz:"Inner copper",material:"Material grade",brand:"Laminate brand",
@@ -32,6 +16,7 @@ const labels = {
 const pretty = s => String(s).replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
 const label = k=>labels[k] || pretty(k);
 function display(k,v) {
+ if(k==="min_via" && v===null)return "Auto";
  if(v===null) return k==="countersink"?"None":"Automatic";
  if(typeof v==="boolean")return v?"Yes":"No";
  const title={hasl_lead_free:"Lead-free HASL",hasl_leaded:"HASL with lead",enig:"ENIG",osp:"OSP",fr4:"FR-4",jlc:"JLCPCB",auto:"Automatic",kb:"KB",none:"None"};
@@ -44,209 +29,368 @@ function display(k,v) {
  if(k==="panel")return {none:"Single board",customer:"Customer panel",jlc:"Panel by JLCPCB"}[v];
  return title[v] || pretty(v);
 }
-let schema,state,token,quote,tab="All options",hasBom=false,notices=[],revision=0;
-const section = k=>Object.hasOwn(schema.pcb,k)?"pcb":"pcba";
-const value = k=>state[section(k)][k];
-const initial = k=>schema[section(k)][k];
-const basic=["width_mm","height_mm","layers","qty"];
-const derived = "sides stencil_sides parts_cost smt_joints tht_joints unique_basic unique_extended unique_preferred xray_components extra_smt_joints extra_tht_joints".split(" ");
-async function post(path,payload={}) {
- if(window.browserQuote)return window.browserQuote(path,{token,...payload});
- const response=await fetch("/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token,...payload})});
- if(!response.headers.get("content-type")?.includes("json"))throw Error("Open this workspace at 127.0.0.1 and try again.");
- const data=await response.json();
- if(!response.ok)throw Error(data.error);
- return data;
+
+let report;
+const esc=escapeText;
+const signed=n=>n===0?"$0.00":(n<0?"−":"+")+money(Math.abs(n));
+const diff=n=>`<b class="diff ${n>0?"up":n<0?"down":""}">${signed(n)}</b>`;
+function unit(){
+ return report.settings.panel==="customer"&&report.settings.panel_x*report.settings.panel_y===1?"panel":"board";
 }
-function control(k) {
- const v=value(k),opts=schema.choices[k],attrs=`data-key="${k}" aria-label="${label(k)}"`;
- if(hasBom && derived.includes(k))return "<span class='zero'>From BOM</span>";
- if(opts){
-  const values=opts.includes(v)?opts:[...opts,v];
-  return `<select ${attrs}>${values.map(item=>`<option ${item===v?"selected":""}>${escapeText(display(k,item))}</option>`).join("")}</select>`;
- }
- if(typeof v==="boolean")return `<div class="bool"><button role="switch" aria-checked="${v}" class="toggle ${v?"on":""}" ${attrs}></button>${v?"Yes":"No"}</div>`;
- const mm=["width_mm","height_mm"].includes(k);
- return `<div class="control"><input type="number" min="${["qty","designs","panel_x","panel_y"].includes(k)?1:0}" step="${mm||k.endsWith("_mm")||k==="parts_cost"?"any":1}" ${attrs} value="${escapeText(v)}">${mm?'<span class="suffix">mm</span>':""}</div>`;
+const glossary={
+ board:"Base fabrication price for the batch, including any applicable prototype discount.",
+ engineering:"One-time preparation of the manufacturing data and production tools.",
+ film:"Imaging films used to transfer the copper pattern to each layer.",
+ etest:"Electrical testing for opens and shorts in the bare board.",
+ designs:"Additional distinct circuit designs fabricated on the same panel.",
+ big_board:"Extra handling for boards above the standard fabrication area.",
+ edge_rounding:"Deburring or rounding the edges of small boards.",
+ setup:"Preparing the assembly line and placement program for the run. This is a batch fee, not a fee per component.",
+ panel:"Extra setup for multiple designs assembled on one panel.",
+ stencil:"Laser-cut sheet that deposits solder paste onto the pads. A second populated SMT side may need its own stencil.",
+ smt:"Automated assembly billed by surface-mount solder joints, including billable spares.",
+ hand_labor:"Fixed labor charge when the order requires hand soldering.",
+ manual:"Per-joint cost of soldering through-hole components, including billable spares.",
+ pre_reflow:"Soldering through-hole pins with paste during the reflow step.",
+ single_board:"Minimum assembly charge applied when the calculated placement cost is too low.",
+ feeder:"Loading distinct part types into the placement machine. The rate depends on the component library class.",
+ packing:"Packaging the assembled boards for shipment. Freight is separate.",
+ large_size:"Handling surcharge for a large assembled board or panel.",
+ confirm:"Manual review of component positions before starting assembly.",
+ nitrogen:"A nitrogen atmosphere during reflow reduces solder oxidation.",
+ xray:"Inspection of hidden connections underneath packages flagged for X-ray.",
+ fixtures:"Custom supports that hold the boards during assembly.",
+ handling:"An adjustment applied to meet the minimum Standard assembly price gap.",
+ parts:"Purchased component quantities multiplied by their unit prices, including spares and minimum purchases.",
+ finish:"The coating on exposed copper. ENIG uses nickel and gold. HASL uses leveled solder. A different finish can also change assembly eligibility.",
+ layers:"Number of copper layers. More layers require additional imaging, alignment and lamination.",
+ thickness:"Finished board thickness, including the core and insulating layers.",
+ color:"The protective solder mask color. Some colors carry a surcharge depending on layer count and run size.",
+ silk_color:"Ink color for printed part labels and markings.",
+ outer_copper_oz:"Copper weight on the two external faces. Heavier copper can carry more current.",
+ inner_copper_oz:"Copper weight used on internal signal and power layers.",
+ min_via:"Smallest via drill tier. Small drills require tighter manufacturing tolerances.",
+ via_covering:"Tenting covers vias with mask. Plugging and filling add material inside the hole and may add plating.",
+ via_plating:"The process used to deposit copper inside holes. Filled vias may automatically require horizontal plating.",
+ material:"The laminate grade. Tg is the temperature at which its resin begins to soften.",
+ brand:"Which manufacturer supplies the laminate.",
+ impedance:"Control of trace impedance through the copper geometry and dielectric stack.",
+ impedance_tolerance:"Allowed deviation from the target impedance. Tighter values can require extra control.",
+ outline_tolerance:"Allowed manufacturing variation in the routed board dimensions.",
+ castellated:"Plated half holes at a board edge for soldering a module onto another PCB.",
+ gold_fingers:"Exposed edge contacts for a mating connector.",
+ gold_fingers_bevel:"A chamfer that guides an edge connector into its socket.",
+ blind_slots:"Milled recesses that stop partway through the board.",
+ countersink:"Angled recesses that let screw heads sit flush with the surface.",
+ edge_plating:"Metal deposited over the routed edge for shielding or electrical connection.",
+ press_fit:"Controlled plated hole dimensions for connectors inserted without solder.",
+ backdrill:"A second drilling pass removes unused plated via stubs.",
+ kelvin_test:"Four-wire resistance measurement for low-resistance connections.",
+ impedance_report:"A supplied record of measured impedance.",
+ inspection_report:"Additional quality or compliance documentation for the order.",
+ confirm_production_file:"A fabrication file review before production starts.",
+ appearance:"Cosmetic inspection requirements for the finished board.",
+ silkscreen_tech:"Printing process used for text, markings and graphics.",
+ package_box:"Choice of shipping carton or unbranded box.",
+ product_type:"Intended application class used for manufacturing requirements.",
+ remove_order_number:"Omit the manufacturer's order number from the printed board.",
+ ul_marking:"Request the applicable UL certification marking.",
+ barcode_2d:"Machine-readable identification mark for traceability.",
+ no_xout:"Reject panels containing marked defective boards.",
+ paper_between:"Interleaving sheets to protect finished board surfaces.",
+ humidity_card:"Indicator card for checking moisture exposure in the package.",
+ flying_probe:"Moving probes test connections on the unassembled board.",
+ tier:"Economic or Standard assembly pricing. Automatic selection uses the finish, quantity and component restrictions.",
+ confirm_placement:"Request a placement preview for approval before assembly.",
+ edge_rails:"Extra strips along the board edges for assembly-line handling.",
+ per_board:"How many copies of this component are fitted to each board or quoted panel.",
+ buy:"Total units purchased, including attrition allowances and minimum purchases.",
+ extra:"Units purchased beyond the number placed, including spares and minimum order quantities.",
+ unit:"Price per purchased part at the applicable quantity break.",
+ cost:"Total purchase cost for this BOM line. Assembly labor and setup are listed separately.",
+ joints:"Solder connections per placement. This can differ from the package pin count.",
+ difference:"Full order price with the current setting minus the comparison price. Changes can interact and should not be added together."
+};
+function help(key,text){
+ return glossary[key]?'<span class="term" tabindex="0" data-help="'+key+'" aria-label="'+esc(text+'. '+glossary[key])+'">'+esc(text)+'</span>':esc(text);
 }
-function controls() {
- $("basic").innerHTML=basic.map(k=>`<label>${k==="qty"&&state.pcb.panel!=="none"?"Panels":label(k)}${control(k)}</label>`).join("");
- [...$("mode").children].forEach((el,i)=>{el.classList.toggle("active",Boolean(i)===state.enabled);el.setAttribute("aria-pressed",Boolean(i)===state.enabled)});
- table();
+function tooltip(e){
+ const term=e.target.closest?.("[data-help]"),tip=$("tooltip");
+ if(!term){tip.hidden=true;return}
+ tip.textContent=glossary[term.dataset.help];tip.hidden=false;
+ const box=term.getBoundingClientRect();
+ tip.style.left=Math.max(8,Math.min(box.left,innerWidth-tip.offsetWidth-12))+"px";
+ tip.style.top=(box.bottom+tip.offsetHeight+14<innerHeight?box.bottom+7:Math.max(6,box.top-tip.offsetHeight-7))+"px";
 }
-function table() {
- const query=$("search").value.toLowerCase().trim();
- const tabs=["All options","Fabrication",...(state.enabled?["Assembly"]:[]),"Extras","Changed"];
- if(!tabs.includes(tab))tab=tabs[0];
- $("tabs").innerHTML=tabs.map(t=>`<button class="${t===tab?"active":""}" aria-pressed="${t===tab}">${t}</button>`).join("");
- let n=0,rows="";
- for(const [category,name,keys] of groups){
-  if(category==="Assembly"&&!state.enabled)continue;
-  if(!["All options","Changed",category].includes(tab))continue;
-  const show=keys.split(" ").filter(k=>(tab!=="Changed"||value(k)!==initial(k))&&
-    [name,label(k),display(k,value(k)),k].join(" ").toLowerCase().includes(query));
-  if(!show.length)continue;
-  n+=show.length;
-  rows+=`<tr class="group"><td colspan="3">${name}</td></tr>`;
-  for(const k of show){
-   const compare=(schema.choices[k]||typeof value(k)==="boolean")&&!(hasBom&&derived.includes(k));
-   rows+=`<tr><td>${compare?`<button class="compare" data-compare="${k}" aria-expanded="false"><span>${icon("down")}</span>${label(k)}</button>`:`<span class="plain">${label(k)}</span>`}</td><td>${control(k)}</td><td data-impact="${k}"></td></tr>`;
-  }
- }
- $("number").textContent=n;
- $("table").innerHTML=`<table><thead><tr><th>Option</th><th>Selection</th><th>Impact</th></tr></thead><tbody>${rows}</tbody></table>`+
- (!n?'<p style="padding:24px">No options match this filter.</p>':"");
- impacts();
+for(const evt of ["mouseover","focusin","touchstart"])document.addEventListener(evt,tooltip);
+for(const evt of ["mouseout","focusout","scroll"])document.addEventListener(evt,()=>$("tooltip").hidden=true,true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("tooltip").hidden=true});
+let face="F",highlight=[],zoom=1,active="fees",original=null,pending=false;
+function drawing(mini=false){
+ const a=report.artwork;
+ if(!a)return "";
+ const side=mini?"F":face, w=a.width,h=a.height;
+ const path=pts=>"M"+pts.map(p=>p.map(Number).join(",")).join("L");
+ const outline=a.loops.map(l=>path(l)+"Z").join("");
+ const mask={green:"#105449",black:"#272d31",blue:"#194d87",red:"#8c3030",purple:"#583774",yellow:"#b99122",white:"#c8d4ca"}[report.settings.color]||"#105449";
+ const metal=report.settings.finish==="enig"?"#f6cb78":"#d0d9d6";
+ const tracks=a.tracks.filter(t=>t[0]===side).map(([,width,pts])=>'<path d="'+path(pts)+'" stroke-width="'+Number(width)+'"/>').join("");
+ const pads=a.pads.filter(p=>p[0]===side).map(([,x,y,pw,ph,angle,shape,ref])=>{
+  const hit=!mini&&highlight.includes(ref);
+  return '<rect transform="translate('+Number(x)+' '+Number(y)+') rotate('+Number(angle)+')" x="'+(-pw/2)+'" y="'+(-ph/2)+'" width="'+Number(pw)+'" height="'+Number(ph)+'" rx="'+Math.min(pw,ph)*(["circle","oval"].includes(shape)?.5:.08)+'" fill="'+(hit?"#ff6a26":metal)+'" '+(hit?'stroke="#fff" stroke-width=".22"':'')+'><title>'+esc(ref||"Pad")+'</title></rect>';
+ }).join("");
+ const circles=(items,idx,color)=>items.map(p=>'<circle cx="'+Number(p[0])+'" cy="'+Number(p[1])+'" r="'+p[idx]/2+'" fill="'+color+'"/>').join("");
+ const id=mini?"miniClip":"artClip";
+ return '<svg role="img" aria-label="PCB '+(side==="F"?"front":"back")+'" viewBox="-1 -1 '+(w+2)+' '+(h+2)+'"><g transform="'+(side==="F"?"":"translate("+Number(w)+" 0) scale(-1 1)")+'"><defs><clipPath id="'+id+'"><path d="'+outline+'" clip-rule="evenodd"/></clipPath></defs><path d="'+outline+'" fill-rule="evenodd" fill="'+mask+'" stroke="#35433b" stroke-width=".15"/><g clip-path="url(#'+id+')"><g fill="none" stroke="#a2ddbd" stroke-opacity=".46" stroke-linecap="round" stroke-linejoin="round">'+tracks+'</g>'+circles(a.vias,2,"#93ac8c")+pads+circles(a.vias,3,"#20382f")+circles(a.drills,2,"#f4f4ed")+'</g></g></svg>';
 }
-function impacts(){
- document.querySelectorAll("[data-impact]").forEach(el=>{
-  const k=el.dataset.impact;
-  const delta=quote?.impact[k];
-  el.className=delta?"impact":"zero";
-  el.textContent=quote&&!quote.incomplete&&delta!=null?(delta>0?"+":"")+money(delta):"—";
-  el.title="Default: "+display(k,initial(k));
- });
+function layout(){
+ if(!report.artwork)return '<p class="foot">No closed board outline found. Include the profile layer or KiCad Edge.Cuts to see the board.</p>';
+ return '<div class="flex layoutbar"><div><button data-face="F" aria-pressed="'+(face==="F")+'">Front</button><button data-face="B" aria-pressed="'+(face==="B")+'">Back</button></div><div><button data-zoom="-1" aria-label="Zoom out">−</button><button data-zoom="0">Fit</button><button data-zoom="1" aria-label="Zoom in">+</button></div></div>'+
+ (highlight.length?'<button id="clearHighlight">Highlighted · '+esc(highlight.join(", "))+' ×</button>':"")+
+ '<div class="viewport"><div style="width:'+zoom*100+'%;max-width:'+zoom*(560*(report.artwork.width+2)/(report.artwork.height+2)+44)+'px;margin:auto">'+drawing()+'</div></div><p class="foot">'+(report.example?"Illustrative layout":"Original file geometry")+' · Outline, outer traces, pads and drills. The preview omits copper pours, part bodies and printed markings. Pricing changes do not reroute the board.</p>';
+}
+
+function impact(n){
+ return '<b class="'+(n>0?"up":n<0?"down":"")+'">'+(n===0?"Same price":(n<0?"Save ":"Add ")+money(Math.abs(n)))+'</b>';
+}
+function switchRow(s){
+ const current=esc(display(s.key,s.current)), key=esc(s.key);
+ const source=s.source==="Modified"?"Your choice":esc(s.source);
+ const tier=t=>t?esc(pretty(t))+" assembly":"PCB only";
+ const options=s.options.map((r,i)=>`<button class="pick" data-set="${key}" data-index="${i}">
+ <span>${esc(display(s.key,r.value))}<small>${tier(r.tier)}</small></span>
+ ${impact(r.change)}<strong>${money(r.total)}<small>New ${report.incomplete?"subtotal":"total"}</small></strong><span class="use">Select</span></button>`).join("");
+ const ref=s.options[0];
+ return `<details class="choice" id="choice-${key}"><summary class="setting">
+ <strong>${help(s.key,label(s.key))}</strong>
+ <span class="selected"><strong>${current}</strong><small>${source}</small></span>
+ <span class="preview">${impact(ref.change)}<small>with ${esc(display(s.key,ref.value))}</small></span>
+ <span class="edit"><span>Change</span><span>Close</span></span></summary>
+ <div class="detail"><p>${esc(glossary[s.key]||"")}</p>
+ <div class="pick chosen"><span>${current}<small>${tier(report.tier)}</small></span>
+ <strong>${money(report.total)}<small>Current ${report.incomplete?"subtotal":"total"}</small></strong><span>Selected</span></div>
+ ${options}</div></details>`;
+}
+function switches(){
+ const main=report.switches.filter(s=>!s.optional);
+ const additional=report.switches.filter(s=>s.optional);
+ const single=window.savedReport&&Object.keys(report.changes).length;
+ return `<p class="guide"><strong>${money(report.total)} · Current ${report.incomplete?"subtotal":"order"}</strong>
+ ${single?"Reset to try a different feature in this saved report.":"Open Change to see all prices. Select an option to update the estimate."}</p>
+ ${report.switches.length?'<div class="setting headings"><span>Feature</span><span>Selected now</span><span>Example change</span></div>':""}
+ ${main.map(switchRow).join("")}
+ ${additional.length?`<details id="extras"><summary>Other fabrication and assembly options · ${additional.length}</summary>${additional.map(switchRow).join("")}</details>`:""}
+ <p class="foot">Each change is priced against the current order. Some choices require design changes. Your files stay unchanged.</p>`;
 }
 function categories(){
- const fab=quote.pcb.lines,asm=quote.pcba?.lines||[];
+ const fab=report.pcb.lines,asm=report.pcba?.lines||[];
  return [
-  ["PCB fabrication","#3b5ee8",fab.filter(l=>!l.key.startsWith("opt."))],
-  ["Board options","#27b3b0",fab.filter(l=>l.key.startsWith("opt."))],
-  ["Assembly","#9465d9",asm.filter(l=>l.key!=="parts")],
-  ["Components","#f1ac45",asm.filter(l=>l.key==="parts")]
- ].filter(([, ,items])=>items.length);
+  ["Bare boards","#245846",fab.filter(l=>!l.key.startsWith("opt."))],
+  ["Fabrication options","#88aa92",fab.filter(l=>l.key.startsWith("opt."))],
+  ["Assembly","#df774c",asm.filter(l=>l.key!=="parts")],
+  ["Components","#d5ae63",asm.filter(l=>l.key==="parts")]
+ ].filter(([name,,items])=>items.length||(name==="Components"&&report.parts.length)).map(([name,color,items])=>({name,color,items,amount:items.reduce((n,i)=>n+i.amount,0)}));
 }
-const line=(title,note,amount)=>`<div class="flex line"><span>${escapeText(title)}<em>${escapeText(note)}</em></span>${money(amount)}</div>`;
-const perPanel=()=>state.pcb.panel==="customer"&&state.pcb.panel_x*state.pcb.panel_y===1;
-function breakdown(){
- const open=new Set([...$("fees").querySelectorAll("details[open]")].map(d=>d.dataset.name));
- $("fees").innerHTML=$("stack").innerHTML="";
- for(const [name,color,items] of categories()){
-  const amount=items.reduce((s,l)=>s+l.amount,0);
-  $("stack").innerHTML+=`<span style="flex:${amount};background:${color}" title="${name} · ${money(amount)}"></span>`;
-  let detail=items.map(l=>line(l.label.replaceAll("_"," "),l.note,l.amount)).join("");
-  if(name==="Components"&&quote.parts.length)detail=quote.parts.map(l=>line(l.part,`${l.buy} × $${l.unit.toFixed(4)} · ${l.joints} joints via ${l.joints_from}`,l.cost)).join("");
-  $("fees").innerHTML+=`<details data-name="${name}" ${open.has(name)?"open":""}><summary class="flex"><span><i style="background:${color}"></i>${name}</span><b>${money(amount)}</b><span class="chev">${icon("down")}</span></summary>${detail}</details>`;
- }
- syncExpand();
+function parts(){
+ if(!report.parts.length)return '<p class="foot">No BOM supplied. Include a BOM CSV to price components and assembly.</p>';
+ const rows=report.parts.map((p,i)=>{
+  const extra=p.buy-p.per_board*report.count;
+  const canFind=p.refs?.some(ref=>report.artwork?.pads.some(pad=>pad[7]===ref));
+  return `<tr><td>${canFind?`<button class="locate" data-locate="${i}">${esc(p.part)} ↗</button>`:esc(p.part)}
+   <small>${esc(p.desc)} · ${esc(p.type)} · ${esc(p.mount.toUpperCase())}</small>
+   <small>${esc(p.refs?.join(", ")||"")} · ${p.joints} joints via ${esc(p.joints_from)}</small></td>
+   <td>${p.per_board}</td><td>${extra}</td><td>${p.buy}</td>
+   <td>${p.price_from==="none"?"—":"$"+p.unit.toFixed(5)}<small>${esc(p.price_from)}</small></td>
+   <td>${p.price_from==="none"?"Unpriced":p.cost<.01&&p.cost>0?"$"+p.cost.toFixed(5):money(p.cost)}</td></tr>`;
+ }).join("");
+ const total=report.pcba.lines.find(l=>l.key==="parts")?.amount||0;
+ return `<div class="parts"><table><thead><tr><th>Component</th><th>${help("per_board","Per "+unit())}</th><th>${help("extra","Extra")}</th><th>${help("buy","Bought")}</th><th>${help("unit","Unit price")}</th><th>${help("cost","Line total")}</th></tr></thead><tbody>${rows}</tbody>
+ <tfoot><tr><td colspan="5">${report.incomplete?"Priced parts only":"Component total"}</td><td>${money(total)}</td></tr></tfoot></table></div>
+ <p class="foot">Totals use unrounded unit prices. Linked part numbers locate pads on the board.</p>`;
 }
-function syncExpand(){
- $("expand").textContent=$("fees").querySelector("details:not([open])")?"Expand all":"Collapse all";
-}
-function render(){
- const unit=perPanel()?"panel":"board";
- $("caption").textContent=quote.incomplete?"Partial total · missing prices":"Estimated total";
- $("total").textContent=money(quote.total);
- $("each").textContent=`${money(quote.total/quote.count)} / ${unit} · ${quote.count} ${unit}${quote.count===1?"":"s"}${quote.tier?" · "+pretty(quote.tier):""}`;
- impacts();breakdown();
- const warnings=[...notices,...quote.warnings];
- $("notes").innerHTML=warnings.length?`<details ${quote.incomplete?"open":""}><summary>${warnings.length} quote note${warnings.length===1?"":"s"}</summary>${warnings.map(s=>`<p>${escapeText(s)}</p>`).join("")}</details>`:"";
- const rows=Object.entries(quote.breaks).filter(([,v])=>v!=null);
- const factor=quote.count/state.pcb.qty;
- const max=Math.max(...rows.map(([q,v])=>v/q));
- $("scale").innerHTML=`<div class="scaleRow heading"><span>${state.pcb.panel==="none"?"Qty":"Panels"}</span><span></span><span>Each</span><span>Total</span></div>`+
- rows.map(([q,v])=>`<button class="scaleRow ${+q===state.pcb.qty?"active":""}" data-qty="${q}"><span>${q}</span><div><i style="width:${100*v/q/max}%"></i></div><span>${money(v/q/factor)}</span><span>${money(v)}</span></button>`).join("");
- if(!rows.length)$("scale").textContent="Resolve missing component prices to compare quantities.";
- $("export").disabled=false;
-}
-function showError(err){
- $("error").hidden=false;$("error").textContent=err.message;
- $("total").textContent="—";$("each").textContent="Check quote settings";
- for(const id of ["fees","stack","scale","notes"])$(id).innerHTML="";
- quote=null;impacts();
-}
-async function refresh(){
- const id=++revision;
- $("export").disabled=true;
- $("error").hidden=true;
- try{
-  const result=await post("quote",state);
-  if(id!==revision)return;
-  quote=result;render();
- }catch(err){if(id===revision)showError(err)}
-}
-async function compareOptions(button){
- const k=button.dataset.compare;
- const row=button.closest("tr");
- const open=button.getAttribute("aria-expanded")==="true";
- button.setAttribute("aria-expanded",String(!open));
- if(open){row.nextElementSibling.remove();return}
- const tr=row.parentElement.insertRow(row.sectionRowIndex+1);
- tr.className="comparison";
- const cell=tr.insertCell();
- cell.colSpan=3;cell.textContent="Comparing totals…";
- try{
-  const options=await post("alternatives",{...state,key:k});
-  cell.innerHTML=options.map(o=>{
-   const total=o.total==null?"Unavailable":money(o.total);
-   const tier=o.tier?pretty(o.tier):"PCB only";
-   return `<button data-alternative="${k}" data-choice="${escapeText(JSON.stringify(o.value))}" class="${value(k)===o.value?"current":""}" ${o.total==null?"disabled":""}><span>${escapeText(display(k,o.value))}</span><span>${escapeText(o.warning||tier)}</span><b>${total}</b></button>`;
+function fees(){
+ const cats=categories();
+ const bar=cats.map(c=>`<i style="flex:${c.amount};background:${c.color}" title="${c.name} · ${money(c.amount)}"></i>`).join("");
+ const rows=cats.map(c=>{
+  const lines=c.items.map(l=>{
+   const k=l.key.replace(/^opt\./,"");
+   const title=k==="setup"?"Assembly setup":l.label.replaceAll("_"," ");
+   const option=!(window.savedReport&&Object.keys(report.changes).length)&&report.switches.find(s=>s.key===k);
+   return `<div class="row fee"><span>${help(k,title)}<small>${esc(l.note)}</small></span>
+   ${option?`<button class="jump" data-jump="${k}">Change ↗</button>`:""}<b>${money(l.amount)}</b></div>`;
   }).join("");
- }catch(e){cell.textContent=e.message}
+  const component=c.name==="Components";
+  return `<details open><summary class="cost"><strong><i style="background:${c.color}"></i>${c.name}</strong><b>${money(c.amount)}</b><span class="sub">${Math.round(100*c.amount/report.total)}%</span></summary>
+   ${component?parts():`<div class="detail">${lines}</div>`}</details>`;
+ }).join("");
+ return `<div class="bar">${bar}</div>${rows}<p class="foot">Fees are for the full order. Setup is charged once per run. Hover or focus a dotted label for its meaning.</p>`;
 }
-function change(k,v){
- document.querySelectorAll(".comparison").forEach(el=>el.remove());
- document.querySelectorAll(".compare").forEach(el=>el.setAttribute("aria-expanded","false"));
- state[section(k)][k]=v;
- if(k==="panel"||k==="qty")controls();else if(typeof v==="boolean"||tab==="Changed")table();
- refresh();
+function scale(){
+ if(window.savedReport&&Object.keys(report.changes).length)return '<p class="foot">Reset to compare another quantity.</p>';
+ const rows=Object.entries(report.breaks).filter(([,n])=>n!==null);
+ const factor=report.count/report.settings.qty;
+ const max=Math.max(...rows.map(([q,n])=>n/q));
+ if(!rows.length)return '<p class="foot">Quantity pricing is unavailable until all component prices are known.</p>';
+ return `<div class="head qty"><span>${report.settings.panel==="none"?"Boards":"Panels"}</span><span>Unit cost</span><span>Per ${unit()}</span><span>${report.incomplete?"Subtotal":"Order"}</span></div>`+
+ rows.map(([q,n])=>`<button data-qty="${q}" class="qtyrow ${+q===report.settings.qty?"active":""}"><span>${q}${+q===report.settings.qty?" · current":""}</span><i style="width:${n/q/max*100}%"></i><span>${money(n/q/factor)}</span><span>${money(n)}</span></button>`).join("")+
+ '<p class="foot">Select a quantity to update the report.</p>';
 }
-document.addEventListener("change",e=>{
- const el=e.target,k=el.dataset.key;if(!k)return;
- if(el.tagName==="SELECT")change(k,schema.choices[k][el.selectedIndex]??(el.selectedIndex===0?null:value(k)));
- else if(el.validity.valid&&el.value!=="")change(k,Number(el.value));
- else el.value=value(k);
-});
-document.addEventListener("click",e=>{
- const btn=e.target.closest("button");if(!btn)return;
- if(btn.dataset.compare)return compareOptions(btn);
- if(btn.dataset.alternative){
-  change(btn.dataset.alternative,JSON.parse(btn.dataset.choice));
-  table();return;
- }
- if(btn.classList.contains("toggle"))change(btn.dataset.key,!value(btn.dataset.key));
- if(btn.dataset.qty)change("qty",+btn.dataset.qty);
- if(btn.parentElement===$("tabs")){tab=btn.textContent;table()}
- if(btn.parentElement===$("mode")){state.enabled=btn===$("mode").lastElementChild;controls();refresh()}
-});
-$("search").oninput=table;
-$("expand").onclick=()=>{const expand=!!$("fees").querySelector("details:not([open])");$("fees").querySelectorAll("details").forEach(d=>d.open=expand)};
-$("fees").addEventListener("toggle",syncExpand,true);
-function setup(upload,name){
- hasBom=upload?.bom||false;
- notices=upload?.warnings||[];
- state={pcb:{...schema.pcb,...(upload?upload.pcb:{width_mm:80,height_mm:60,qty:10,layers:4,finish:"enig"})},
-        pcba:{...schema.pcba,...(upload?{}:schema.sample)},enabled:upload?hasBom:true};
-
- if(!upload)state.pcba.parts_cost=3.65;
- $("project").textContent=name;
- $("search").value="";tab="All options";controls();refresh();
+function showView(key){
+ active=key;
+ $("tooltip").hidden=true;
+ for(const button of document.querySelectorAll("[data-view]"))button.setAttribute("aria-pressed",button.dataset.view===key);
+ $("content").innerHTML=({switches,fees,scale,parts,layout})[key]();
 }
-$("reset").onclick=async()=>{try{token=(await post("start")).token;setup(null,"Example board · Manual inputs")}catch(e){showError(e)}};
-$("import").onclick=()=>{$("fileerror").textContent="";$("dialog").showModal()};
-$("close").onclick=()=>$("dialog").close();
-function encode(file){
- return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file)});
+function focusOption(key){
+ showView("switches");
+ const el=$("choice-"+key);
+ if(!el)return;
+ if(el.closest("#extras"))$("extras").open=true;
+ el.open=true;el.scrollIntoView?.({block:"nearest"});
 }
-$("files").onsubmit=async e=>{
- e.preventDefault();$("load").disabled=true;$("load").textContent="Reading files…";
+async function change(key,value){
+ if(pending)return;
+ const changes={...report.changes,[key]:value};
+ if((original.settings[key]??original.assembly[key])===value)delete changes[key];
+ pending=true;$("notice").textContent="Updating estimate…";
  try{
-  const files={},names=[];
-  for(const [k,f] of new FormData(e.target))if(f.size){files[k]=await encode(f);names.push(f.name)}
-  const session=await post("start");
-  const data=await post("upload",{...files,token:session.token});
-  token=session.token;setup(data,names.join(" · "));$("dialog").close();e.target.reset();
- }catch(err){$("fileerror").textContent=err.message}
- finally{$("load").disabled=false;$("load").textContent="Load quote"}
-};
+  let next;
+  if(window.savedReport){
+   if(value===original.settings[key] || value===original.assembly[key]){
+    render(original,true);
+    if(active==="switches")focusOption(key);
+    return;
+   }
+   const option=original.simulations.find(s=>s.key===key&&s.value===value);
+   if(!option)throw Error("Reset the report before starting a new comparison.");
+   next={...original,...option.result,parts:original.purchases[option.result.purchaseIndex],changes:{[key]:value},switches:[]};
+   const base=original.switches.find(s=>s.key===key);
+   if(base){
+    const choices=[{value:base.current,total:original.total,tier:original.tier},...base.options];
+    const options=choices.filter(r=>r.value!==value).map(r=>({...r,change:+(r.total-next.total).toFixed(2)}));
+    next.switches=[{...base,current:value,source:"Modified",optional:false,options}];
+   }
+  }else{
+   next=await request({id:original.id,changes},"reprice");
+  }
+  render({...next,artwork:original.artwork,id:original.id},true);
+  if(active==="switches")focusOption(key);
+ }catch(e){$("notice").textContent=e.message}
+ finally{pending=false}
+}
+document.addEventListener("click",event=>{
+ const b=event.target.closest("button");if(!b)return;
+ const d=b.dataset;
+ if(d.jump)focusOption(d.jump);
+ if(d.set)change(d.set,report.switches.find(s=>s.key===d.set).options[+d.index].value);
+ if(d.qty)change("qty",+d.qty);
+ if(b.id==="undo")render(original,true);
+ if(d.face){face=d.face;showView("layout")}
+ if(d.zoom){zoom=+d.zoom?Math.max(1,Math.min(5,zoom+Number(d.zoom))):1;showView("layout")}
+ if(d.locate){
+  highlight=report.parts[+d.locate].refs;
+  face=report.artwork.pads.find(p=>highlight.includes(p[7]))[0];
+  zoom=1;showView("layout");$("content").scrollIntoView?.({block:"start"});
+ }
+ if(b.id==="clearHighlight"){highlight=[];showView("layout")}
+});
+$("thumb").onclick=()=>showView("layout");
+
+function render(data,update=false){
+ if(!update){original=data;face="F";zoom=1;highlight=[]}
+ report=data;
+ $("thumb").hidden=!data.artwork;
+ $("thumb").innerHTML=drawing(true);
+ const edits=Object.keys(data.changes||{});
+ $("scenario").hidden=!edits.length;
+ $("scenario").innerHTML=edits.length?`<span>What if · ${edits.map(k=>esc(label(k))+" "+esc(display(k,data.changes[k]))).join(" · ")} &nbsp; ${diff(data.total-original.total)} vs. original</span><button id="undo">Reset</button>`:"";
+ const p=data.settings;
+ $("notice").textContent="";
+ $("report").hidden=false;
+ $("project").textContent=data.name;
+ $("status").textContent=data.example?"Example report":data.incomplete?"Partial estimate":"Design report";
+ $("spec").textContent=`${p.width_mm} × ${p.height_mm} mm · ${p.layers} layers · ${data.tier?pretty(data.tier)+" assembly":"PCB only"}`;
+ $("total").textContent=money(data.total);
+ $("caption").textContent=data.incomplete?"Priced items only":"Estimated total";
+ $("each").textContent=`${data.count} ${unit()}${data.count===1?"":"s"} · ${money(data.total/data.count)} each`;
+ const saving=data.switches.filter(s=>!s.optional&&s.delta>0&&typeof s.current!=="boolean").sort((a,b)=>b.delta-a.delta)[0];
+ let text;
+ if(data.incomplete)text=`Missing prices for ${esc(data.missing_prices.join(", "))}. All subtotals and comparisons exclude those parts. Add unit_price to the BOM and read the design again.`;
+ else if(window.savedReport&&edits.length){text="Saved report · One change at a time. Reset to try a different feature."}
+ else if(saving){
+  const alt=saving.options[0];
+  const feature=saving.key==="finish"?display(saving.key,saving.current):label(saving.key)+" ("+display(saving.key,saving.current)+")";
+  text=`<b>${esc(feature)} adds ${money(saving.delta)}</b> vs. ${esc(display(saving.key,alt.value))} for this order. Alternative total ${money(alt.total)}. <button id="why">Change ↗</button>`;
+ }else text=`The largest charge is ${esc(categories().sort((a,b)=>b.amount-a.amount)[0]?.name.toLowerCase()||"unavailable")}. <button id="why">View fees ↗</button>`;
+ $("insight").classList.toggle("alert",data.incomplete);
+ $("insight").innerHTML=`<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M10 0v20M0 10h20M3 3l14 14M3 17 17 3"/></svg><div>${text}</div>`;
+ if($("why"))$("why").onclick=()=>saving?focusOption(saving.key):showView("fees");
+ $("notes").innerHTML=data.warnings.length?`<details><summary>Assumptions and notes · ${data.warnings.length}</summary>${data.warnings.map(n=>`<p>${esc(n)}</p>`).join("")}</details>`:"";
+ $("export").disabled=false;
+ showView(update&&!(window.savedReport&&edits.length&&active==="scale")?active:"fees");
+}
+document.querySelectorAll("[data-view]").forEach(btn=>btn.onclick=()=>showView(btn.dataset.view));
 $("export").onclick=()=>{
- const rows=[["Category","Item","Value","USD"],["Order",$("caption").textContent,quote.count,quote.total]];
- for(const [name,,items] of categories())for(const l of items)rows.push([name,l.label,l.note,l.amount]);
- for(const [group,sub,keys] of [...groups,["Fabrication","Setup",basic.join(" ")]])
-  for(const k of keys.split(" "))if((state.enabled||group!=="Assembly")&&!(hasBom&&derived.includes(k)))rows.push([sub,label(k),display(k,value(k)),""]);
- if(state.enabled)for(const l of quote.parts)rows.push(["BOM",l.part,l.buy,l.cost]);
- for(const warning of [...notices,...quote.warnings])rows.push(["Note",warning,"",""]);
- const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(",")).join("\r\n");
- const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="jlc-quote.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ const rows=[["Board",report.name,report.status,report.total],["Feature","Selected now","Alternative","Change to order total"]];
+ for(const s of report.switches)for(const r of s.options)rows.push([label(s.key),display(s.key,s.current),display(s.key,r.value),r.change]);
+ for(const c of categories())for(const l of c.items)rows.push([c.name,l.label,l.note,l.amount]);
+ rows.push(["Component","Description","References","Per board","Extra","Bought","Unit price","Cost","Source"]);
+ for(const l of report.parts)rows.push([l.part,l.desc,l.refs.join(" "),l.per_board,l.buy-l.per_board*report.count,l.buy,l.price_from==="none"?"":l.unit,l.price_from==="none"?"Unpriced":l.cost,l.price_from]);
+ for(const w of report.warnings)rows.push(["Note",w]);
+ const csv=rows.map(row=>row.map(v=>'"'+(typeof v==="string"?v.replace(/^[\s]*[=+@-]/,"'$&"):String(v)).replaceAll('"','""')+'"').join(",")).join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="trace.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 };
-(async()=>{try{schema=window.browserQuote?await post("schema"):await (await fetch("/schema")).json();await $("reset").onclick()}catch(e){showError(e)}})();
+async function request(data,method="report"){
+ if(window.browserQuote)return window.browserQuote(method,data);
+ const response=await fetch(method,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+ const result=await response.json();
+ if(!response.ok)throw Error(result.error);
+ return result;
+}
+let inputs={};
+async function choose(files){
+ try{
+  for(const f of files){
+   let key;
+   if(/\.zip$/i.test(f.name))key="gerbers";
+   else if(/\.kicad_pcb$/i.test(f.name))key="design";
+   else if(/\.csv$/i.test(f.name)){
+    const header=(await f.slice(0,2048).text()).split(/\r?\n/)[0];
+    key=/mid[ _-]?x|pos[ _-]?x|center[ _-]?x|rotation/i.test(header)?"cpl":"bom";
+   }else throw Error("Use a ZIP, KiCad board or CSV.");
+   inputs[key]=f;
+  }
+  $("picked").innerHTML=Object.entries(inputs).map(([k,f])=>`<div class="flex"><span>${k.toUpperCase()} · ${esc(f.name)}</span><button type="button" data-remove="${k}" aria-label="Remove ${k}">×</button></div>`).join("");
+  $("picked").querySelectorAll("button").forEach(btn=>btn.onclick=()=>{delete inputs[btn.dataset.remove];choose([])});
+  $("fileerror").textContent="";
+ }catch(e){$("fileerror").textContent=e.message}
+}
+$("import").onclick=()=>$("dialog").showModal();
+$("close").onclick=()=>$("dialog").close();
+$("picker").onchange=e=>{choose([...e.target.files]);e.target.value=""};
+$("drop").ondragover=e=>e.preventDefault();
+$("drop").ondrop=e=>{e.preventDefault();choose([...e.dataTransfer.files])};
+$("files").onsubmit=async event=>{
+ event.preventDefault();$("load").disabled=true;$("load").textContent="Reading design…";
+ try{
+  const files={};
+  for(const [key,file] of Object.entries(inputs)){
+   files[key]=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file)});
+  }
+  const name=(inputs.design||inputs.gerbers)?.name.replace(/\.[^.]+$/,"");
+  render(await request({name,files}));
+  $("dialog").close();inputs={};choose([]);
+  if(location.hash)history.replaceState(null,"",location.pathname);
+ }catch(e){$("fileerror").textContent=e.message}
+ finally{$("load").disabled=false;$("load").textContent="Create report ↗"}
+};
+if(window.savedReport){
+ $("import").hidden=true;
+ render(window.savedReport);
+}else{
+ $("notice").textContent="Loading the pricing engine…";
+ $("import").disabled=true;
+ const id=new URLSearchParams(location.hash.slice(1)).get("review");
+ const initial=id&&!window.browserQuote?request({id},"review"):request({example:true});
+ initial.then(render).catch(e=>$("notice").textContent=e.message).finally(()=>$("import").disabled=false);
+}
