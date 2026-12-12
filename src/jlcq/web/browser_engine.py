@@ -32,6 +32,8 @@ def stock(ws, q):
         code = part["part"]
         available = ws.db.data.get(code, {}).get("jlc_stock")
         part["stock"] = available
+        if part["price_from"] == "jlc" and ws.db.data.get(code, {}).get("source") == "JLCSearch":
+            part["price_from"] = "JLCSearch"
         if available is None:
             unknown.append(code)
         elif available < part["buy"]:

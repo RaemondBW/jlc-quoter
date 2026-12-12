@@ -81,7 +81,10 @@ not need an application server. All runtime files are bundled with the site.
 Imported files stay in the browser's memory. Reload the page to clear them.
 The upload form can look up LCSC numbers online. Turn lookup off to keep
 part numbers local. A BOM price always wins. Missing prices give a partial
-subtotal. The JLCSearch mirror provides catalog estimates and classifications.
+subtotal. JavaScript queries JLCSearch directly for catalog prices, part
+classifications and assembly restrictions. The browser runs all quote
+calculations locally. For detailed price breaks, inventory and X-ray flags,
+pass a local PartInfo catalog through the agent interface.
 Only confirmed JLC stock counts drive shortage estimates. A missing stock
 count stays unknown. No private CLI cache is bundled.
 
@@ -98,23 +101,6 @@ runtime=$(mktemp -d)
 npm install --prefix "$runtime" --ignore-scripts pyodide@0.27.7
 uv run python scripts/build_pages.py "$runtime/site" "$runtime/node_modules/pyodide"
 ```
-
-### Detailed catalog service
-
-For stock, price breaks, minimums, attrition and X-ray data, deploy the optional
-Cloudflare Worker from the repository root with an authorized account.
-
-```sh
-npx wrangler deploy --config worker/wrangler.toml
-uv run python scripts/build_pages.py "$runtime/site" "$runtime/node_modules/pyodide" --endpoint https://jlcq-parts.YOUR-SUBDOMAIN.workers.dev
-```
-
-The only route is GET /parts/C14663 (replace the code). The Worker accepts
-browser requests from https://raemond.com. Change the origin in worker/index.mjs
-for another site. Responses use the PartInfo field names from parts.py.
-The public route needs no credentials. Set usage limits in your Cloudflare
-account if needed. The browser falls back to JLCSearch on service failures.
-A supplier lookup failure never makes missing stock available.
 
 ## Quote from production files
 

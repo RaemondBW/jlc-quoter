@@ -2,8 +2,8 @@
 
 Run these JavaScript calls on https://raemond.com/jlc-quoter/ after the app loads.
 This estimates USD manufacturing costs. It never places an order. Files stay in
-the browser. Online lookup sends LCSC codes to the configured pricing service
-or JLCSearch. Disable lookup for confidential part numbers.
+the browser. Online lookup sends LCSC codes directly to JLCSearch.
+Disable lookup for confidential part numbers.
 
 ## Read a design
 
