@@ -63,11 +63,15 @@ class Workspace:
             with zipfile.ZipFile(folder / files["gerbers"]) as z:
                 if len(z.filelist) > 500 or sum(i.file_size for i in z.filelist) > 4 * LIMIT:
                     raise ValueError("Uncompressed Gerbers exceed 128 MB or 500 entries.")
-        sources = [folder / files[k] for k in ("design", "gerbers") if k in files]
-        pcb, warnings = {}, []
-        if sources:
-            report = detect(sources)
+        paths = [folder / files[k] for k in ("design", "gerbers") if k in files]
+        pcb, warnings, sources = {}, [], {}
+        if paths:
+            report = detect(paths)
+            self.artwork = report.facts.get("artwork")
             pcb = pcb_fields(report)
+            sources = {f.key: ("Assumed" if f.source == "default" else f.source) for f in report.findings}
+            for key in ("width_mm", "height_mm"):
+                sources[key] = sources.get("size", "Assumed")
             if "size" not in pcb:
                 raise ValueError("No board size detected. Include the outline.")
             pcb["width_mm"], pcb["height_mm"] = map(float, pcb.pop("size").split("x"))
@@ -84,7 +88,7 @@ class Workspace:
             pcb["finish"] = "hasl_lead_free"
         self.root = folder
         self.files, self.cache = files, {}
-        return dict(pcb=pcb, warnings=warnings, bom="bom" in files)
+        return dict(pcb=pcb, warnings=warnings, bom="bom" in files, sources=sources)
 
     def validate(self, section, values):
         allowed = self.schema[section]
@@ -142,7 +146,7 @@ class Workspace:
                     tier=(stats.tier if stats else assembly.get("tier")) if enabled else None,
                     incomplete=bool(stats and stats.incomplete), warnings=warnings)
 
-    def alternatives(self, data):
+    def alternatives(self, data, *, allow_partial=False):
         key = data["key"]
         section = "pcb" if key in self.schema["pcb"] else "pcba"
         default = self.schema[section][key]
@@ -152,10 +156,10 @@ class Workspace:
             variant = {**data, section: {**data[section], key: value}}
             try:
                 result = self.calculate(variant)
-                unavailable = next((w for w in result["warnings"] if "doesn't offer" in w and
-                                    (key in w or key.replace("_", " ") in w)), None)
+                unavailable = next((w for w in result["warnings"] if "doesn't offer" in w
+                                    or "only offers Economic" in w or "won't place it" in w), None)
                 rows.append(dict(value=value, tier=result["tier"], warning=unavailable,
-                                 total=None if result["incomplete"] or unavailable else result["total"]))
+                                 total=None if (result["incomplete"] and not allow_partial) or unavailable else result["total"]))
             except ValueError as e:
                 rows.append(dict(value=value, total=None, warning=str(e)))
         return rows
@@ -185,7 +189,7 @@ class Workspace:
 
 def serve(params, port=8765):
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-    sessions = {}
+    reports, sessions = {}, {}
 
     class Handler(BaseHTTPRequestHandler):
         def respond(self, data, mime="application/json", status=200):
@@ -211,28 +215,48 @@ def serve(params, port=8765):
 
         def do_POST(self):
             origin = f"http://127.0.0.1:{self.server.server_port}"
-            if self.headers.get("Origin") not in (origin, origin.replace("127.0.0.1", "localhost")) or self.headers.get("Content-Type") != "application/json":
+            local = (origin, origin.replace("127.0.0.1", "localhost"))
+            agent = self.path == "/agent" and not self.headers.get("Origin")
+            if self.headers.get("Host") not in [url[7:] for url in local]:
                 return self.send_error(403)
+            if not agent and self.headers.get("Origin") not in local:
+                return self.send_error(403)
+            if self.headers.get_content_type() != "application/json":
+                return self.send_error(415)
             try:
                 length = int(self.headers["Content-Length"])
                 if not 0 < length <= LIMIT:
                     raise ValueError("Upload fewer than 24 MB of files.")
                 data = json.loads(self.rfile.read(length))
-                if self.path == "/start":
-                    token = secrets.token_hex(24)
-                    folder = Path(tmp) / token
-                    folder.mkdir()
-                    sessions[token] = Workspace(folder, params)
-                    return self.respond({"token": token})
-                ws = sessions[data["token"]]
-                if self.path == "/upload":
-                    self.respond(ws.upload(data))
-                elif self.path == "/alternatives":
-                    self.respond(ws.alternatives(data))
-                elif self.path == "/quote":
-                    self.respond(ws.quote(data))
-                else:
-                    self.send_error(404)
+                if not isinstance(data, dict):
+                    raise ValueError("Expected a JSON object.")
+                if self.path == "/reprice":
+                    from .reports import reprice
+                    workspace = sessions.get(data.get("id"))
+                    if not workspace:
+                        raise ValueError("Report expired. Read the files again.")
+                    return self.respond(reprice(workspace, data.get("changes", {})))
+                if self.path == "/review":
+                    result = reports.get(data.get("id"))
+                    if not result:
+                        raise ValueError("Report expired. Ask your agent for a new report.")
+                    return self.respond(result)
+                if self.path != "/report" and not agent:
+                    return self.send_error(404)
+                from .reports import analyze
+                with tempfile.TemporaryDirectory(dir=tmp) as root:
+                    ws = Workspace(Path(root), params)
+                    result = analyze(ws, data)
+                token = secrets.token_urlsafe(24)
+                result["id"] = token
+                ws.artwork = None
+                ws.db = None
+                ws.cache = {k: v for k, v in ws.cache.items() if isinstance(k, tuple) and k[0] in ("bom", "pads")}
+                sessions[token] = ws
+                if agent:
+                    reports[token] = result
+                    return self.respond(dict(result, review_url=origin + "/#review=" + token))
+                self.respond(result)
             except (LookupError, ValueError, TypeError, OSError, zipfile.BadZipFile, ArithmeticError) as exc:
                 self.respond({"error": str(exc) or "Invalid production files"}, status=400)
 

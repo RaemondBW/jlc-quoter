@@ -67,3 +67,58 @@ def test_only_accept_modeled_fields(ws):
         ws.quote(data)
     with pytest.raises(ValueError, match="BOM"):
         ws.upload({"cpl": b64encode(b"Ref,Side\nR1,Top")})
+
+
+def test_agent_report_reads_design_and_escapes_html(ws):
+    from jlcq.reports import analyze, standalone
+    board = Path(__file__).parent / "data/feat4-gerbers.zip"
+    q = analyze(ws, dict(name="</script><tag>", files={"gerbers": b64encode(board.read_bytes())}))
+    assert (q["settings"]["width_mm"], q["settings"]["height_mm"], q["settings"]["layers"]) == (80, 50, 4)
+    assert q["sources"]["layers"] == "job file" and q["settings"]["via_in_pad"] == 3
+    assert any(s["key"] == "backdrill" for s in q["switches"])
+    assert "</script><tag>" not in standalone(q)
+
+
+def test_agent_missing_price_and_comparison(ws):
+    from jlcq.reports import analyze
+    example = analyze(ws, {"example": True})
+    finish = next(r for r in example["switches"] if r["key"] == "finish")
+    assert finish["delta"] == 12.50
+    assert finish["options"][0]["total"] == 82.13
+    board = Path(__file__).parent / "data/plain2-gerbers.zip"
+    files = {"gerbers": b64encode(board.read_bytes()), "bom": b64encode(b"part,qty\nunknown,1\n")}
+    q = analyze(ws, dict(files=files))
+    assert q["status"] == "partial" and q["missing_prices"] == ["unknown"]
+    assert any(s["key"] == "finish" for s in q["switches"])
+    assert q["breaks"][5] == q["total"]
+
+
+def test_upload_infers_counts_and_reprices_after_cleanup(ws):
+    from jlcq.reports import analyze, reprice, snapshot
+    from jlcq.web import STATIC
+
+    board = Path(__file__).parent / "data/plain2-gerbers.zip"
+    files = {"gerbers": b64encode(board.read_bytes()),
+             "bom": b64encode(b'part,designator,type,joints,unit_price,extra\nchip,"U1,U2",basic,8,1.5,0\n')}
+    q = analyze(ws, dict(files=files))
+    assert 'type="number"' not in (STATIC / "index.html").read_text().split("<dialog")[1]
+    assert q["count"] == 5 and q["parts"][0]["buy"] == 10
+    assert q["parts"][0]["refs"] == ["U1", "U2"]
+    assert q["artwork"]["loops"]
+    for path in ws.root.iterdir():
+        if path.is_file():
+            path.unlink()
+    ws.db = None
+    changed = reprice(ws, {"qty": 25, "finish": "enig"})
+    assert changed["parts"][0]["cost"] == 75
+    assert any(l["key"] == "setup" for l in changed["pcba"]["lines"])
+    assert reprice(ws, {})["total"] == q["total"]
+    assert '"simulations": [' in snapshot(ws, q)
+
+
+def test_demo_parts_reconcile(ws):
+    from jlcq.reports import analyze
+    q = analyze(ws, {"example": True})
+    assert len(q["parts"]) == 12
+    assert sum(p["cost"] for p in q["parts"]) == pytest.approx(36.50)
+    assert q["artwork"]["pads"] and q["artwork"]["tracks"]

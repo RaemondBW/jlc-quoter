@@ -17,22 +17,62 @@ uv run jlcq detect board.kicad_pcb -q 10                   # read the PCB option
 uv run jlcq detect gerbers.zip                             # ... or off the gerbers
 ```
 
-## Interactive quote builder
+## Trace design reports
 
-Run `uv run jlcq web` and open [the local workspace](http://127.0.0.1:8765).
-Use `--port` to choose a different port. The server only accepts local connections.
-The example uses manual inputs. Import a Gerber ZIP or KiCad board and optional
-BOM and placements to replace it. The local app uses cached prices without
-network lookups. Stop the server with Ctrl+C to remove temporary uploads.
+Run `uv run jlcq web` and open [Trace](http://127.0.0.1:8765).
+Use **Read design** to select a Gerber ZIP or KiCad board, optional BOM and
+placement CSVs. Uploads start at five boards. Change the batch size later in
+**Quantities**. Trace reads component counts from the BOM. **Cost breakdown**
+itemizes fabrication, assembly setup and other fees. **Components** shows
+purchased quantities, extras, unit prices and line totals. Hover or focus a
+dotted label for help. Use **Design options** to combine changes or reset.
+**Board view** shows front and back outlines, traces, pads and drills when
+available. Linked parts highlight their pads when the design identifies them.
+The preview omits copper pours, component bodies and silkscreen.
+Open **Change** beside a selected setting. Each alternative shows the new order
+total and how much it adds or saves. Choose **Select** to apply it. Some alternatives require a board redesign.
+An assumed value means the files did not determine the choice.
 
-- Choose PCB only or PCB + Assembly. For manual assembly, enter the component
-  cost **per board**. BOM prices use the actual purchase quantity and price breaks.
-- Click an option name with a chevron to compare full order totals and assembly
-  tiers for each selection. The impact column compares one setting with its
-  default while keeping the other settings fixed. Impacts can overlap.
-- Expand cost categories to see the underlying charges and BOM purchases.
-  Select another quantity to reprice the order. Export CSV saves the current
-  settings, fees, component lines and warnings.
+### Agent handoff
+
+For a report that works without the server, run
+
+```sh
+uv run jlcq report gerbers.zip --bom bom.csv --cpl positions.csv -q 10 -o board.quote.html
+```
+
+The command prints JSON and writes a standalone HTML file with no production
+files embedded. Treat the report as sensitive. It includes board geometry,
+part identifiers, prices and warnings. Standalone reports support one change
+at a time. Reset to compare another choice.
+Use `report_path` to show the report. Review `status`, `missing_prices`,
+`sources`, `warnings` and `switches` before summarizing it. The CLI reads
+cached prices by default. Add `--lookup` to query external catalogs with part
+numbers. Missing prices yield a partial subtotal.
+
+An agent on the same machine can also submit files to the running local app
+and give the user the resulting `review_url`. The link works until the server
+stops. The server discards uploaded files after computing the report and keeps
+the results in memory. The following example uses Python's standard library.
+
+```python
+from base64 import b64encode
+from pathlib import Path
+import json
+from urllib.request import Request, urlopen
+
+paths = {"gerbers": "board.zip", "bom": "bom.csv", "cpl": "positions.csv"}
+files = {key: b64encode(Path(path).read_bytes()).decode() for key, path in paths.items()}
+body = json.dumps({"name": "Controller", "qty": 10, "files": files}).encode()
+request = Request("http://127.0.0.1:8765/agent", body, {"Content-Type": "application/json"})
+with urlopen(request) as response:
+    result = json.load(response)
+print(result["status"], result["review_url"])
+```
+
+Use `design` for a KiCad file. Omit `bom` and `cpl` for a bare board.
+The local API is available only to clients on this computer. The static site
+performs its own analysis in the browser.
 
 ### Static build for GitHub Pages
 

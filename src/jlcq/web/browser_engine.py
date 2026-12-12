@@ -3,20 +3,24 @@ import json
 import tempfile
 from pathlib import Path
 
-from jlcq.web import Workspace, schema
+from jlcq.web import Workspace
+from jlcq.reports import analyze, reprice
 
 params = json.loads(Path("rates.json").read_text())
-sessions = {}
+
+
+workspace = None
 
 
 def call(method, payload):
+    global workspace
     data = json.loads(payload)
-    if method == "schema":
-        return json.dumps(schema(params))
-    if method == "start":
-        root = Path(tempfile.mkdtemp())
-        sessions[root.name] = Workspace(root, params)
-        return json.dumps({"token": root.name})
-    workspace = sessions[data["token"]]
-    methods = {"quote": workspace.quote, "upload": workspace.upload, "alternatives": workspace.alternatives}
-    return json.dumps(methods[method](data))
+    if method == "reprice":
+        return json.dumps(reprice(workspace, data["changes"]))
+    if method != "report":
+        raise ValueError("Unsupported request")
+    with tempfile.TemporaryDirectory() as temp:
+        ws = Workspace(Path(temp), params)
+        result = analyze(ws, data)
+        workspace = ws
+        return json.dumps(result)

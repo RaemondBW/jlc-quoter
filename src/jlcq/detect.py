@@ -531,6 +531,19 @@ def from_design(path: str | Path, rep: Report) -> None:
     out = _outline(segs)
     _common(rep, src, out, pads=pads, vias=vias, widths=widths, layers=len(cu) or 2)
 
+    tracks = []
+    for n in pcb[1:]:
+        if not isinstance(n, list) or not n or n[0] not in ("segment", "arc"):
+            continue
+        side = (_kv(n, "layer") or ["", ""])[1]
+        if side not in ("F.Cu", "B.Cu"):
+            continue
+        a, b, m = (_kv(n, k) for k in ("start", "end", "mid"))
+        if a and b:
+            pts = [(float(pt[1]), float(pt[2])) for pt in (a, m, b) if pt]
+            tracks.append((side[0], _f(n, "width"), _arc3(*pts) if m else pts))
+    _artwork(rep, out, pads, vias, tracks, False)
+
     # order-number placeholder text
     texts = [n[1] for n in pcb[1:] if isinstance(n, list) and n and n[0] == "gr_text" and len(n) > 1]
     if any(re.search(r"JLCJLCJLCJLC|WayWay", t, re.I) for t in texts):
@@ -559,6 +572,34 @@ def _in_pad(x, y, p, grow=0.0) -> bool:
     if p["shape"] == "circle":
         return math.hypot(lx, ly) <= p["w"] / 2 + grow
     return abs(lx) <= p["w"] / 2 + grow and abs(ly) <= p["h"] / 2 + grow
+
+
+def _artwork(rep, out, pads, vias, tracks, flip):
+    """Numeric drawing primitives in board-local millimetres, with Y pointing down."""
+    if not out.bbox or not out.loops:
+        return
+    left, low, right, high = out.bbox
+
+    def xy(x, y):
+        return [round(x - left, 4), round(high - y if flip else y - low, 4)]
+
+    def path(points):
+        return [xy(x, y) for x, y in points]
+
+    lands, drills = [], []
+    for pad in pads:
+        pos = xy(pad["x"], pad["y"])
+        if pad["drill"]:
+            drills.append([*pos, pad["drill"]])
+        if pad["type"] == "np_thru_hole":
+            continue
+        for side in ("F", "B"):
+            if side + ".Cu" in pad["layers"] or "*.Cu" in pad["layers"]:
+                lands.append([side, *pos, pad["w"], pad["h"], -pad["rot"], pad["shape"], pad["ref"]])
+    rep.facts["artwork"] = dict(width=right-left, height=high-low,
+        loops=[path(loop) for loop in out.loops], pads=lands, drills=drills,
+        vias=[[*xy(v["x"], v["y"]), v["size"], v["drill"]] for v in vias],
+        tracks=[[side, w, path(pts)] for side, w, pts in tracks])
 
 
 def _common(rep: Report, src: str, out: Outline, *, pads, vias, widths, layers) -> None:
@@ -906,6 +947,12 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
     widths = [s.w for l in cu for s in l.shapes if s.kind in ("draw", "arc") and s.dark and s.w > 0.01
               and (not s.func or s.func.lower().startswith("conductor"))]
     _common(rep, src, out, pads=pads, vias=vias, widths=widths, layers=n_cu or 2)
+
+    if "artwork" not in rep.facts:
+        tracks = [(side, s.w, s.pts or [(s.x0, s.y0), (s.x, s.y)])
+                  for side, layer in (("F", top), ("B", bot)) if layer
+                  for s in layer.shapes if s.kind in ("draw", "arc") and s.dark]
+        _artwork(rep, out, pads, vias, tracks, True)
 
     # copper over the board edge (edge plating), apart from castellated holes and gold fingers
     if out.loops and (top or bot):

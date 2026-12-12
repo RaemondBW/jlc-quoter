@@ -29,7 +29,7 @@ def build(dest: Path, runtime: Path):
         "Include a unit_price column in the BOM. This site cannot read the CLI parts cache. Missing prices give a partial total.")
     (dest / "index.html").write_text(html)
     with zipfile.ZipFile(dest / "engine.zip", "w", compression=zipfile.ZIP_DEFLATED) as z:
-        for module in ("__init__", "jobs", "model", "web", "bom", "parts", "pads", "placements", "detect", "gerbers"):
+        for module in ("__init__", "jobs", "model", "web", "reports", "demo", "bom", "parts", "pads", "placements", "detect", "gerbers"):
             z.write(SRC / (module + ".py"), "jlcq/" + module + ".py")
         z.write(WEB / "browser_engine.py", "browser_engine.py")
         z.writestr("rates.json", json.dumps(params.plain(params.load())))

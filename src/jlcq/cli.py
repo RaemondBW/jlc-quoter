@@ -268,6 +268,14 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--params", default=None, help="params file (default: repo params.toml)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    s = sub.add_parser("report", help="analyze production files and return a self-contained HTML report plus JSON")
+    s.add_argument("board", help="Gerber ZIP or KiCad design")
+    s.add_argument("--bom")
+    s.add_argument("--cpl")
+    s.add_argument("--lookup", action="store_true", help="look up uncached component codes online")
+    s.add_argument("-q", "--qty", type=int, default=5)
+    s.add_argument("-o", "--output", help="HTML destination, default <board>.quote.html")
+
     s = sub.add_parser("web", help="local interactive quote workspace")
     s.add_argument("--port", type=int, default=8765)
 
@@ -325,7 +333,10 @@ def main(argv: list[str] | None = None) -> None:
     doc = P.load(params_path)
     p = P.plain(doc)
     try:
-        if a.cmd == "web":
+        if a.cmd == "report":
+            from .reports import agent_report
+            agent_report(a, p)
+        elif a.cmd == "web":
             from .web import serve
             serve(p, a.port)
         elif a.cmd == "pcb":

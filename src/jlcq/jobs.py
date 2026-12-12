@@ -137,9 +137,12 @@ def _job_quotes(job: dict, job_dir: Path, p: dict, qty: int | None, db: PartDB |
             pads = cache[pad_key]
 
             def analyze(tier):
-                return B.analyze(job_dir / bom_path, a_d["qty"], p, db,
+                key = ("bom", bom_path, cpl_path, pad_key, a_d["qty"], tier, str(joints_override))
+                if key not in cache:
+                    cache[key] = B.analyze(job_dir / bom_path, a_d["qty"], p, db,
                                  job_dir / cpl_path if cpl_path else None, tier,
                                  joints_override, pads, gerber_path, geometry_cache=cache.setdefault("geometry", {}))
+                return cache[key]
 
             auto = a_d.get("tier", "auto") == "auto"
             if auto:

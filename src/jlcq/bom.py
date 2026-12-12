@@ -46,6 +46,7 @@ class BomLine:
     cost: float
     price_from: str          # bom | lcsc | jlc | none
     joints_from: str = ""
+    refs: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -286,7 +287,7 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
         cost = buy * unit
         st.parts_cost += cost
         desc = (info.description if info else "") or r.get("comment", "")
-        st.lines.append(BomLine(part, desc, kind, mount, qty, joints, buy, unit, cost, frm, origin))
+        st.lines.append(BomLine(part, desc, kind, mount, qty, joints, buy, unit, cost, frm, origin, refs))
 
     st.sides = 2 if {"top", "bottom"} <= sides else 1
     st.stencil_sides = 2 if {"top", "bottom"} <= smt_sides else 1
