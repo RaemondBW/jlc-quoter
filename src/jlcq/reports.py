@@ -36,6 +36,8 @@ def analyze(ws, request):
         name = str(request.get("name") or "Untitled board")[:120]
     data = dict(pcb={**ws.schema["pcb"], **supplied, "qty": qty},
                 pcba={**ws.schema["pcba"], **assembly}, enabled=enabled)
+    if enabled and "assembly" in request:
+        data["pcba"]["tier"] = request["assembly"]
     ws.baseline = data
     ws.metadata = dict(name=name, example=example, sources=sources, warnings=warnings)
     ws.quantities = sorted({5, 10, 25, 50, 100, qty})

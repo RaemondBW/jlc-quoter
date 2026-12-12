@@ -1,0 +1,62 @@
+# Trace · browser PCB and assembly estimator
+
+Run these JavaScript calls on https://raemond.com/jlc-quoter/ after the app loads.
+This estimates USD manufacturing costs. It never places an order. Files stay in
+the browser. Online lookup sends LCSC codes to the configured pricing service
+or JLCSearch. Disable lookup for confidential part numbers.
+
+## Read a design
+
+After selecting files in Read design or after creating a report, call
+
+    const result = await window.jlcq.quote({
+      quantity: 5, lookupParts: true, assembly: "auto", includeAlternatives: true
+    })
+
+To pass files directly, use browser File or Blob objects or raw base64 strings
+without a data URL prefix. Supply gerbers (Gerber ZIP) or design (.kicad_pcb).
+A BOM adds assembly. Include the CPL for placement sides and pad matching.
+
+    const left = { name: "Left", files: { gerbers: zipFile, bom: bomFile, cpl: cplFile }, lookupParts: true }
+    const right = { name: "Right", files: { design: pcbFile, bom: rightBom }, lookupParts: true }
+    const results = await window.jlcq.batch([left, right])
+    const active = window.jlcq.current()
+    const catalog = await window.jlcq.parts(["C14663", "C356849"])
+
+The batch preserves input order. Each item is independent. Errors return
+{status:"error",error,name}. The last successful design is active.
+current() returns the displayed quote, including applied changes. quote() starts
+from the selected or most recently submitted files. A new input defaults to
+5 boards or panels, auto tier, and alternatives on. Explicit file API requests
+default to offline. The upload form follows the lookup control. assembly accepts
+auto, economic or standard. To supply local PartInfo records without a service,
+pass catalog keyed by uppercase part code, with lookupParts:false.
+
+## CSV inputs
+
+Use comma-separated UTF-8. BOM columns include LCSC Part # (or lcsc, part),
+Designator (comma-separated references quoted as a CSV field) or qty, and
+optionally Comment, Footprint, type (basic, preferred, extended), unit_price
+(USD), joints, mount, extra, moq, xray, dnp. BOM prices override lookups.
+CPL accepts Designator, Mid X, Mid Y, Layer, Rotation or KiCad position columns.
+For multiple designs in the picker use matching stems such as left-gerbers.zip,
+left-bom.csv, left-cpl.csv and right-gerbers.zip, right-bom.csv, right-cpl.csv.
+
+## Read the result
+
+status is estimated or partial. For partial, total and per_board exclude
+missing_prices. Never describe a partial subtotal as a full quote. Inspect
+quantity, currency, assembly_tier, settings, sources, pcb.lines, pcba.lines,
+parts, catalog, switches, warnings, out_of_stock and unknown_stock. Each
+switch option has a new total and signed change. Costs exclude freight and tax.
+For a customer panel the unit may be one panel. Check settings.panel and count.
+
+out_of_stock includes insufficient supplies for the purchase including spares.
+unknown_stock is unverified, never guaranteed available. Mirror-only results
+lack verified JLC inventory and may lack breaks, X-ray and spare requirements.
+available_assembly recalculates after removing whole short lines, including
+tier and setup. Check its incomplete and unknown_stock fields before quoting.
+hand_solder entries list part, refs, quantity to place, required purchase and
+stock. Manual labor and omitted parts are excluded from that alternative.
+Check catalog timestamps before relying on stock. The in-page cache lasts
+15 minutes. JSON downloads contain sensitive geometry and identifiers.

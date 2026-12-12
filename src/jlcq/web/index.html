@@ -6,9 +6,10 @@
 <main>
 <header>
 <div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="4"><path d="M2 10h12l6-6h14M2 18h16l6-6h10M2 26h20l6-6h6"/></g><circle cx="30" cy="29" r="4" fill="#df6438"/></svg>Trace</div>
-<div class="actions"><button id="export" disabled>Export CSV <span>↓</span></button><button id="import">Read design <span>↗</span></button></div>
+<div class="actions"><button id="json" disabled>JSON ↓</button><button id="export" disabled>Export CSV <span>↓</span></button><button id="import">Read design <span>↗</span></button></div>
 </header>
 <div id="notice" role="status"></div>
+<div id="batch"></div>
 <section id="report" hidden>
 <div class="identity"><button id="thumb" aria-label="Inspect board layout" hidden></button><div class="title"><div class="micro" id="status"></div><h1 id="project"></h1><div id="spec"></div></div><div class="price"><div class="micro" id="caption"></div><strong id="total"></strong><div id="each"></div></div></div>
 <div class="flex" id="scenario" hidden></div><div id="insight"></div>
@@ -24,6 +25,7 @@
 <label class="drop" id="drop">Choose design and assembly files
 <input id="picker" type="file" multiple accept=".zip,.kicad_pcb,.csv">
 <span>Gerber ZIP or KiCad board, optional BOM and placements CSV</span></label>
+<!-- lookup -->
 <div id="picked"></div>
 
 <p id="fileerror" role="alert"></p><button class="primary" id="load">Create report ↗</button>

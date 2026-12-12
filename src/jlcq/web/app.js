@@ -198,7 +198,7 @@ function parts(){
   const canFind=p.refs?.some(ref=>report.artwork?.pads.some(pad=>pad[7]===ref));
   return `<tr><td>${canFind?`<button class="locate" data-locate="${i}">${esc(p.part)} ↗</button>`:esc(p.part)}
    <small>${esc(p.desc)} · ${esc(p.type)} · ${esc(p.mount.toUpperCase())}</small>
-   <small>${esc(p.refs?.join(", ")||"")} · ${p.joints} joints via ${esc(p.joints_from)}</small></td>
+   <small>${esc(p.refs?.join(", ")||"")} · ${p.stock!=null?p.stock+" in stock · ":""}${p.joints} joints via ${esc(p.joints_from)}</small></td>
    <td>${p.per_board}</td><td>${extra}</td><td>${p.buy}</td>
    <td>${p.price_from==="none"?"—":"$"+p.unit.toFixed(5)}<small>${esc(p.price_from)}</small></td>
    <td>${p.price_from==="none"?"Unpriced":p.cost<.01&&p.cost>0?"$"+p.cost.toFixed(5):money(p.cost)}</td></tr>`;
@@ -207,6 +207,16 @@ function parts(){
  return `<div class="parts"><table><thead><tr><th>Component</th><th>${help("per_board","Per "+unit())}</th><th>${help("extra","Extra")}</th><th>${help("buy","Bought")}</th><th>${help("unit","Unit price")}</th><th>${help("cost","Line total")}</th></tr></thead><tbody>${rows}</tbody>
  <tfoot><tr><td colspan="5">${report.incomplete?"Priced parts only":"Component total"}</td><td>${money(total)}</td></tr></tfoot></table></div>
  <p class="foot">Totals use unrounded unit prices. Linked part numbers locate pads on the board.</p>`;
+}
+function availability(){
+ const alt=report.available_assembly;
+ if(!alt||!report.parts.length||report.example)return "";
+ const unknown=alt.unknown_stock.length;
+ const missing=alt.hand_solder.map(p=>`<li>${esc(p.part)} · ${p.quantity} placements · ${p.stock} stocked / ${p.required} required<br>${esc(p.refs.join(", "))}</li>`).join("");
+ return `<div class="stock"><strong>Full BOM${report.incomplete?" subtotal":""} · ${money(report.total)}</strong>
+ ${missing?`<strong>${unknown?"Excluding known shortages":"Available assembly"}${alt.incomplete?" subtotal":""} · ${money(alt.total)}</strong>
+ <p>${esc(alt.assembly_tier?pretty(alt.assembly_tier)+" assembly":"Bare boards")}. Hand solder these lines separately. Parts and manual labor are excluded from this alternative.</p><ul>${missing}</ul>`:""}
+ <p>${unknown?unknown+" part numbers have unverified stock.":"No other known shortages at lookup time."}</p></div>`;
 }
 function fees(){
  const cats=categories();
@@ -223,7 +233,7 @@ function fees(){
   return `<details open><summary class="cost"><strong><i style="background:${c.color}"></i>${c.name}</strong><b>${money(c.amount)}</b><span class="sub">${Math.round(100*c.amount/report.total)}%</span></summary>
    ${component?parts():`<div class="detail">${lines}</div>`}</details>`;
  }).join("");
- return `<div class="bar">${bar}</div>${rows}<p class="foot">Fees are for the full order. Setup is charged once per run. Hover or focus a dotted label for its meaning.</p>`;
+ return availability()+`<div class="bar">${bar}</div>${rows}<p class="foot">Fees are for the full order. Setup is charged once per run. Hover or focus a dotted label for its meaning.</p>`;
 }
 function scale(){
  if(window.savedReport&&Object.keys(report.changes).length)return '<p class="foot">Reset to compare another quantity.</p>';
@@ -326,6 +336,7 @@ function render(data,update=false){
  $("insight").innerHTML=`<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M10 0v20M0 10h20M3 3l14 14M3 17 17 3"/></svg><div>${text}</div>`;
  if($("why"))$("why").onclick=()=>saving?focusOption(saving.key):showView("fees");
  $("notes").innerHTML=data.warnings.length?`<details><summary>Assumptions and notes · ${data.warnings.length}</summary>${data.warnings.map(n=>`<p>${esc(n)}</p>`).join("")}</details>`:"";
+ $("json").disabled=false;
  $("export").disabled=false;
  showView(update&&!(window.savedReport&&edits.length&&active==="scale")?active:"fees");
 }
@@ -347,21 +358,63 @@ async function request(data,method="report"){
  if(!response.ok)throw Error(result.error);
  return result;
 }
-let inputs={};
+let picked=[];
+function groupFiles(){
+ const groups=new Map();
+ const multiple=picked.some(({key},i)=>picked.slice(0,i).some(f=>f.key===key));
+ if(multiple&&!window.jlcq)throw Error("Use one design at a time in the local app.");
+ for(const {file,key} of picked){
+  const stem=file.name.replace(/\.[^.]+$/,"").replace(/[-_ .](gerbers?|bom|cpl|pos|positions|placements|pick.?and.?place)$/i,"");
+  const id=multiple?stem.toLowerCase():"single";
+  if(!groups.has(id))groups.set(id,{files:{},name:stem,lookupParts:$("lookup")?.checked||false});
+  const group=groups.get(id);
+  if(group.files[key])throw Error("Duplicate "+key+" file for "+stem);
+  group.files[key]=file;
+  if(key==="gerbers"||key==="design")group.name=stem;
+ }
+ for(const group of groups.values()){
+  if(!group.files.design&&!group.files.gerbers)throw Error("Include a board for "+group.name+". Use matching names such as left-gerbers.zip and left-bom.csv.");
+ }
+ return [...groups.values()];
+}
+function batchMenu(designs,results){
+ $("batch").innerHTML=results.map((r,i)=>`<button data-board="${i}" ${r.status==="error"?"disabled":""}>${esc(r.name||designs[i].name)} · ${r.error?esc(r.error):(r.incomplete?"Partial ":"")+money(r.total)}</button>`).join("");
+ $("batch").querySelectorAll("button").forEach(b=>b.onclick=async()=>{
+  try{render(await request(designs[+b.dataset.board]))}catch(e){$("notice").textContent=e.message}
+ });
+}
+window.jlcqFiles=()=>{
+ if(!picked.length||!$("dialog").open)return;
+ const groups=groupFiles();
+ if(groups.length!==1)throw Error("Use Create report for multiple selected boards.");
+ return groups[0];
+};
+window.jlcqShow=result=>{
+ batchMenu([],[]);
+ render(result);
+ if($("dialog").open){$("dialog").close();picked=[];choose([])}
+};
+window.jlcqCurrent=()=>report;
+$("json").onclick=()=>{
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+ a.download="trace.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+};
 async function choose(files){
  try{
-  for(const f of files){
+  for(const file of files){
    let key;
-   if(/\.zip$/i.test(f.name))key="gerbers";
-   else if(/\.kicad_pcb$/i.test(f.name))key="design";
-   else if(/\.csv$/i.test(f.name)){
-    const header=(await f.slice(0,2048).text()).split(/\r?\n/)[0];
+   if(/\.zip$/i.test(file.name))key="gerbers";
+   else if(/\.kicad_pcb$/i.test(file.name))key="design";
+   else if(/\.csv$/i.test(file.name)){
+    const header=(await file.slice(0,2048).text()).split(/\r?\n/)[0];
     key=/mid[ _-]?x|pos[ _-]?x|center[ _-]?x|rotation/i.test(header)?"cpl":"bom";
    }else throw Error("Use a ZIP, KiCad board or CSV.");
-   inputs[key]=f;
+   picked=picked.filter(p=>p.file.name!==file.name);
+   picked.push({key,file});
   }
-  $("picked").innerHTML=Object.entries(inputs).map(([k,f])=>`<div class="flex"><span>${k.toUpperCase()} · ${esc(f.name)}</span><button type="button" data-remove="${k}" aria-label="Remove ${k}">×</button></div>`).join("");
-  $("picked").querySelectorAll("button").forEach(btn=>btn.onclick=()=>{delete inputs[btn.dataset.remove];choose([])});
+  $("picked").innerHTML=picked.map(({key,file},i)=>`<div class="flex"><span>${key.toUpperCase()} · ${esc(file.name)}</span><button type="button" data-remove="${i}" aria-label="Remove ${key}">×</button></div>`).join("");
+  $("picked").querySelectorAll("button").forEach(btn=>btn.onclick=()=>{picked.splice(+btn.dataset.remove,1);choose([])});
   $("fileerror").textContent="";
  }catch(e){$("fileerror").textContent=e.message}
 }
@@ -373,13 +426,21 @@ $("drop").ondrop=e=>{e.preventDefault();choose([...e.dataTransfer.files])};
 $("files").onsubmit=async event=>{
  event.preventDefault();$("load").disabled=true;$("load").textContent="Reading design…";
  try{
-  const files={};
-  for(const [key,file] of Object.entries(inputs)){
-   files[key]=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file)});
+  const designs=groupFiles();
+  if(!designs.length)throw Error("Choose a design first.");
+  if(designs.length>1){
+   const results=await window.jlcq.batch(designs);
+   if(results.every(r=>r.status==="error"))throw Error(results.map(r=>r.error).join(" · "));
+   batchMenu(designs,results);
+  }else{
+   const design=designs[0];
+   if(!window.jlcq){
+    for(const [key,file] of Object.entries(design.files)){
+     design.files[key]=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(",")[1]);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)});
+    }
+   }
+   window.jlcqShow(await request(design));
   }
-  const name=(inputs.design||inputs.gerbers)?.name.replace(/\.[^.]+$/,"");
-  render(await request({name,files}));
-  $("dialog").close();inputs={};choose([]);
   if(location.hash)history.replaceState(null,"",location.pathname);
  }catch(e){$("fileerror").textContent=e.message}
  finally{$("load").disabled=false;$("load").textContent="Create report ↗"}
