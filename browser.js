@@ -165,3 +165,33 @@ window.jlcq={
   current:()=>JSON.parse(JSON.stringify(window.jlcqCurrent?.()||null)),
   parts:codes=>lookupCodes(codes)
 };
+
+// A fragment stays client-side. Keep a file fallback for chat clients that trim long links.
+async function prepareReview(){
+  const current=window.jlcqCurrent?.();
+  if(!current)throw Error("Open a quote first.");
+  const {packed,name,total}=await invoke("snapshot",{changes:current.changes});
+  if(name!==current.name||total!==current.total)throw Error("Quote changed. Reopen the design and try again.");
+  const viewer=new URL("review.html",location.href);
+  const url=viewer.href+"#"+packed;
+  const filename=(name.replace(/[^a-z0-9_-]+/gi,"-").slice(0,70)||"trace")+".quote.html";
+  async function download(){
+    const res=await fetch(viewer,{referrerPolicy:"no-referrer"});
+    if(!res.ok)throw Error("Could not load the report viewer.");
+    const html=await res.text(), marker='id="packed"></script>';
+    if(!html.includes(marker))throw Error("Report viewer unavailable. Reload Trace and try again.");
+    const file=html.replace(marker,'id="packed">'+packed+'</script>');
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([file],{type:"text/html;charset=utf-8"}));
+    a.download=filename;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  }
+  return {url:url.length<=64000?url:null,filename,download};
+}
+window.jlcq.share=({download=false}={})=>enqueue(async()=>{
+  const review=await prepareReview();
+  if(download)await review.download();
+  return {url:review.url,filename:review.filename,downloaded:download};
+});
+window.jlcqReview=()=>enqueue(prepareReview);

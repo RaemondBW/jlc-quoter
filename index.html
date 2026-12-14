@@ -6,7 +6,7 @@
 <main>
 <header>
 <div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="4"><path d="M2 10h12l6-6h14M2 18h16l6-6h10M2 26h20l6-6h6"/></g><circle cx="30" cy="29" r="4" fill="#df6438"/></svg>Trace</div>
-<div class="actions"><button id="json" disabled>JSON ↓</button><button id="export" disabled>Export CSV <span>↓</span></button><button id="import">Read design <span>↗</span></button></div>
+<div class="actions"><button id="share" hidden disabled>Share</button><button id="json" disabled>JSON ↓</button><button id="export" disabled>Export CSV <span>↓</span></button><button id="import">Read design <span>↗</span></button></div>
 </header>
 <div id="notice" role="status"></div>
 <div id="batch"></div>
@@ -29,6 +29,13 @@
 <div id="picked"></div>
 
 <p id="fileerror" role="alert"></p><button class="primary" id="load">Create report ↗</button>
+</form></dialog>
+<dialog id="sharing"><form method="dialog">
+<div class="flex"><h2>Share this quote</h2><button aria-label="Close">×</button></div>
+<p>Anyone with the link or file can see board geometry, components and prices. Your original uploads stay on this device.</p>
+<p>Recipients can explore one change at a time and reset to your selection.</p>
+<p id="shareStatus" role="status"></p>
+<div class="flex"><button type="button" id="copyLink">Copy link</button><button type="button" id="saveReview" class="primary">Download HTML</button></div>
 </form></dialog>
 <script src="browser.js"></script>
 <script src="app.js"></script>

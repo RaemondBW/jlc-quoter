@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const money = n => n.toLocaleString("en-US",{style:"currency",currency:"USD"});
+const money = n => Number(n).toLocaleString("en-US",{style:"currency",currency:"USD"});
 const escapeText = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const labels = {
  width_mm:"Width",height_mm:"Height",qty:"Quantity",thickness:"PCB thickness",color:"Solder mask",silk_color:"Silkscreen color",
@@ -129,7 +129,7 @@ let face="F",highlight=[],zoom=1,active="fees",original=null,pending=false;
 function drawing(mini=false){
  const a=report.artwork;
  if(!a)return "";
- const side=mini?"F":face, w=a.width,h=a.height;
+ const side=mini?"F":face, w=Number(a.width),h=Number(a.height);
  const path=pts=>"M"+pts.map(p=>p.map(Number).join(",")).join("L");
  const outline=a.loops.map(l=>path(l)+"Z").join("");
  const mask={green:"#105449",black:"#272d31",blue:"#194d87",red:"#8c3030",purple:"#583774",yellow:"#b99122",white:"#c8d4ca"}[report.settings.color]||"#105449";
@@ -189,7 +189,7 @@ function categories(){
   ["Fabrication options","#88aa92",fab.filter(l=>l.key.startsWith("opt."))],
   ["Assembly","#df774c",asm.filter(l=>l.key!=="parts")],
   ["Components","#d5ae63",asm.filter(l=>l.key==="parts")]
- ].filter(([name,,items])=>items.length||(name==="Components"&&report.parts.length)).map(([name,color,items])=>({name,color,items,amount:items.reduce((n,i)=>n+i.amount,0)}));
+ ].filter(([name,,items])=>items.length||(name==="Components"&&report.parts.length)).map(([name,color,items])=>({name,color,items,amount:items.reduce((n,i)=>n+Number(i.amount),0)}));
 }
 function parts(){
  if(!report.parts.length)return '<p class="foot">No BOM supplied. Include a BOM CSV to price components and assembly.</p>';
@@ -198,8 +198,8 @@ function parts(){
   const canFind=p.refs?.some(ref=>report.artwork?.pads.some(pad=>pad[7]===ref));
   return `<tr><td>${canFind?`<button class="locate" data-locate="${i}">${esc(p.part)} ↗</button>`:esc(p.part)}
    <small>${esc(p.desc)} · ${esc(p.type)} · ${esc(p.mount.toUpperCase())}${p.standard_only?" · Standard only":""}${p.xray?" · X-ray":""}</small>
-   <small>${esc(p.refs?.join(", ")||"")} · ${p.stock!=null?esc(p.stock)+" in stock"+(p.stock_checked_at?" as of "+esc(String(p.stock_checked_at).slice(0,10)):"")+" · ":""}${p.joints} joints via ${esc(p.joints_from)}</small></td>
-   <td>${p.per_board}</td><td>${extra}</td><td>${p.buy}</td>
+   <small>${esc(p.refs?.join(", ")||"")} · ${p.stock!=null?esc(p.stock)+" in stock"+(p.stock_checked_at?" as of "+esc(String(p.stock_checked_at).slice(0,10)):"")+" · ":""}${esc(p.joints)} joints via ${esc(p.joints_from)}</small></td>
+   <td>${esc(p.per_board)}</td><td>${extra}</td><td>${esc(p.buy)}</td>
    <td>${p.price_from==="none"?"—":"$"+p.unit.toFixed(5)}<small>${esc(p.price_from)}</small></td>
    <td>${p.price_from==="none"?"Unpriced":p.cost<.01&&p.cost>0?"$"+p.cost.toFixed(5):money(p.cost)}</td></tr>`;
  }).join("");
@@ -213,9 +213,9 @@ function availability(){
  if(!alt||!bare||!report.parts.length||report.example)return "";
  const missing=alt.hand_solder.map(p=>{
   const why=p.reasons.map(reason=>reason==="unpriced"?"No price":p.stock+" in stock, "+p.required+" needed").join(" · ");
-  return `<li><b>${esc(p.part)}</b> · ${p.quantity} placements · ${esc(why)}<br>${esc(p.refs.join(", "))}</li>`;
+  return `<li><b>${esc(p.part)}</b> · ${esc(p.quantity)} placements · ${esc(why)}<br>${esc(p.refs.join(", "))}</li>`;
  }).join("");
- const card=(title,total,note)=>`<div><span>${title}</span><strong>${money(total)}</strong><small>${note}</small></div>`;
+ const card=(title,total,note)=>`<div><span>${title}</span><strong>${money(total)}</strong><small>${esc(note)}</small></div>`;
  const tier=alt.assembly_tier?pretty(alt.assembly_tier)+" assembly":"Bare boards only";
  return `<section class="stock" aria-label="Order estimates">
  <div class="estimates">
@@ -225,7 +225,7 @@ function availability(){
  </div>
  ${missing?`<details open><summary>Source and hand solder separately · ${alt.hand_solder.length}</summary>
  <p>The second estimate excludes these parts and manual labor.</p><ul>${missing}</ul></details>`:""}
- <p>${alt.unknown_stock.length?alt.unknown_stock.length+" retained part numbers have unverified stock. Confirm availability before ordering.":"Stock is a snapshot. Confirm availability before ordering."}</p></section>`;
+ <p>${alt.unknown_stock.length?Number(alt.unknown_stock.length)+" retained part numbers have unverified stock. Confirm availability before ordering.":"Stock is a snapshot. Confirm availability before ordering."}</p></section>`;
 }
 function fees(){
  const cats=categories();
@@ -236,7 +236,7 @@ function fees(){
    const title=k==="setup"?"Assembly setup":l.label.replaceAll("_"," ");
    const option=!(window.savedReport&&Object.keys(report.changes).length)&&report.switches.find(s=>s.key===k);
    return `<div class="row fee"><span>${help(k,title)}<small>${esc(l.note)}</small></span>
-   ${option?`<button class="jump" data-jump="${k}">Change ↗</button>`:""}<b>${money(l.amount)}</b></div>`;
+   ${option?`<button class="jump" data-jump="${esc(k)}">Change ↗</button>`:""}<b>${money(l.amount)}</b></div>`;
   }).join("");
   const component=c.name==="Components";
   return `<details open><summary class="cost"><strong><i style="background:${c.color}"></i>${c.name}</strong><b>${money(c.amount)}</b><span class="sub">${Math.round(100*c.amount/report.total)}%</span></summary>
@@ -251,7 +251,7 @@ function scale(){
  const max=Math.max(...rows.map(([q,n])=>n/q));
  if(!rows.length)return '<p class="foot">Quantity pricing is unavailable until all component prices are known.</p>';
  return `<div class="head qty"><span>${report.settings.panel==="none"?"Boards":"Panels"}</span><span>Unit cost</span><span>Per ${unit()}</span><span>${report.incomplete?"Subtotal":"Order"}</span></div>`+
- rows.map(([q,n])=>`<button data-qty="${q}" class="qtyrow ${+q===report.settings.qty?"active":""}"><span>${q}${+q===report.settings.qty?" · current":""}</span><i style="width:${n/q/max*100}%"></i><span>${money(n/q/factor)}</span><span>${money(n)}</span></button>`).join("")+
+ rows.map(([q,n])=>`<button data-qty="${esc(q)}" class="qtyrow ${+q===report.settings.qty?"active":""}"><span>${esc(q)}${+q===report.settings.qty?" · current":""}</span><i style="width:${n/q/max*100}%"></i><span>${money(n/q/factor)}</span><span>${money(n)}</span></button>`).join("")+
  '<p class="foot">Select a quantity to update the report.</p>';
 }
 function showView(key){
@@ -327,7 +327,7 @@ function render(data,update=false){
  $("notice").textContent="";
  $("report").hidden=false;
  $("project").textContent=data.name;
- $("status").textContent=data.example?"Example report":data.incomplete?"Partial estimate":"Design report";
+ $("status").textContent=window.savedReport?"Shared estimate · One change at a time":data.example?"Example report":data.incomplete?"Partial estimate":"Design report";
  $("spec").textContent=`${p.width_mm} × ${p.height_mm} mm · ${p.layers} layers · ${data.tier?pretty(data.tier)+" assembly":"PCB only"}`;
  $("total").textContent=money(data.total);
  $("caption").textContent=data.incomplete?"Priced items only":"Estimated total";
@@ -345,6 +345,7 @@ function render(data,update=false){
  $("insight").innerHTML=`<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M10 0v20M0 10h20M3 3l14 14M3 17 17 3"/></svg><div>${text}</div>`;
  if($("why"))$("why").onclick=()=>saving?focusOption(saving.key):showView("fees");
  $("notes").innerHTML=data.warnings.length?`<details><summary>Assumptions and notes · ${data.warnings.length}</summary>${data.warnings.map(n=>`<p>${esc(n)}</p>`).join("")}</details>`:"";
+ $("share").disabled=false;
  $("json").disabled=false;
  $("export").disabled=false;
  showView(update&&!(window.savedReport&&edits.length&&active==="scale")?active:"fees");
@@ -468,6 +469,26 @@ $("files").onsubmit=async event=>{
  }catch(e){$("fileerror").textContent=e.message}
  finally{$("load").disabled=false;$("load").textContent="Create report ↗"}
 };
+if(window.jlcqReview){
+ $("share").hidden=false;
+ $("share").onclick=async()=>{
+  const dialog=$("sharing"), message=$("shareStatus"), copy=$("copyLink"), file=$("saveReview");
+  copy.disabled=file.disabled=true;
+  message.textContent="Preparing the current quote…";
+  dialog.showModal();
+  try{
+   const saved=await window.jlcqReview();
+   message.textContent=saved.url?"If your messaging app trims long links, send the HTML file.":"This board is too large for a reliable link. Send the interactive HTML file.";
+   copy.disabled=!saved.url;
+   file.disabled=false;
+   copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(saved.url);message.textContent="Link copied."}
+    catch{message.textContent="Clipboard access failed. Download the HTML file instead."}
+   };
+   file.onclick=()=>saved.download().catch(e=>message.textContent=e.message);
+  }catch(e){message.textContent=e.message}
+ };
+}
 if(window.savedReport){
  $("import").hidden=true;
  render(window.savedReport);
