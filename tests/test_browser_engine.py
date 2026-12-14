@@ -80,3 +80,24 @@ def test_unpriced_unnamed_lines_and_all_omitted(browser):
     assert q["available_assembly"]["total"] == q["bare_pcb"]["total"]
     assert q["available_assembly"]["pcba"] is None
     assert q["available_assembly"]["hand_solder"][0]["reasons"] == ["unpriced", "insufficient_stock"]
+
+
+def test_shared_report_freezes_selected_design_and_reprices(browser):
+    import gzip
+    data = files()
+    original = browser("report", files=data, name="Left", catalog={
+        "C234": {"jlc_price": 2, "jlc_stock": 6, "mfr": "catalog-only-value"}})
+    changes = {"qty": 10, "finish": "enig"}
+    selected = browser("reprice", changes=changes)
+    handoff = browser("snapshot", changes=changes)
+    raw = gzip.decompress(base64.urlsafe_b64decode(handoff["packed"] + "===")).decode()
+    saved = json.loads(raw)
+    assert saved["total"] == selected["total"] == handoff["total"]
+    assert saved["changes"] == {} and saved["artwork"] == original["artwork"]
+    assert not any(value in raw for value in [*data.values(), "catalog-only-value"])
+    assert saved["available_assembly"]["hand_solder"][0]["quantity"] == 10
+    five = next(s["result"] for s in saved["simulations"] if s["key"] == "qty" and s["value"] == 5)
+    assert five["settings"]["finish"] == "enig"
+    assert five["total"] == browser("reprice", changes={"finish": "enig"})["total"]
+    assert not five["available_assembly"]["hand_solder"]
+    assert browser("reprice", changes={})["total"] == original["total"]

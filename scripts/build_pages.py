@@ -1,5 +1,7 @@
 """Build the static site with only the browser app, pricing code and public runtime."""
 import argparse
+import base64
+import hashlib
 import json
 import shutil
 import zipfile
@@ -9,6 +11,18 @@ from jlcq import params
 
 SRC = Path(__file__).resolve().parents[1] / "src/jlcq"
 WEB = SRC / "web"
+
+
+def review_page():
+    """A self-contained viewer with a pinned script and no external resources."""
+    html = (WEB / "index.html").read_text()
+    script = (WEB / "review.js").read_text() + "\nfunction startViewer(){\n" + (WEB / "app.js").read_text() + "\n}"
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    policy = f"default-src 'none'; script-src 'sha256-{digest}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    html = html.replace("<head>", f'''<head><meta http-equiv="Content-Security-Policy" content="{policy}">''')
+    html = html.replace('<link rel="stylesheet" href="style.css">', "<style>" + (WEB / "style.css").read_text() + "</style>")
+    return html.replace('<script src="app.js"></script>',
+                        '<script type="application/octet-stream" id="packed"></script><script>' + script + '</script>')
 
 
 def build(dest: Path, runtime: Path):
@@ -30,6 +44,7 @@ def build(dest: Path, runtime: Path):
     html = html.replace('accept=".zip,.kicad_pcb,.csv"', 'accept=".zip,.kicad_pcb,.csv,.json"')
     html = html.replace("<!-- lookup -->", '<label class="lookup"><input id="lookup" type="checkbox" checked> Look up LCSC parts online</label>')
     (dest / "index.html").write_text(html)
+    (dest / "review.html").write_text(review_page())
     with zipfile.ZipFile(dest / "engine.zip", "w", compression=zipfile.ZIP_DEFLATED) as z:
         for module in ("__init__", "jobs", "model", "web", "reports", "demo", "bom", "parts", "pads", "placements", "detect", "gerbers"):
             z.write(SRC / (module + ".py"), "jlcq/" + module + ".py")

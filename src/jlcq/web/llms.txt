@@ -5,6 +5,22 @@ This estimates USD manufacturing costs. It never places an order. Files stay in
 the browser. Online lookup sends LCSC codes directly to JLCSearch.
 Disable lookup for confidential part numbers.
 
+## Hand off the active quote
+
+After quote() or selecting a design, run
+
+    const review = await window.jlcq.share()
+    if (!review.url) await window.jlcq.share({download:true})
+
+Give the intended recipient review.url verbatim, including everything after #.
+If the URL is null or the chat limits link length, use download:true and attach
+the downloaded HTML file named review.filename. Never paste the report into
+a third-party URL shortener. The link fragment or HTML contains the board
+geometry, BOM details, prices and assumptions. Anyone with it can read them.
+No source files or full supplier cache are included. Each handoff is a frozen
+estimate. Recipients can change one setting or quantity at a time and reset.
+Share each board separately. After a batch only the last success is active.
+
 ## Read a design
 
 After selecting files in Read design or after creating a report, call

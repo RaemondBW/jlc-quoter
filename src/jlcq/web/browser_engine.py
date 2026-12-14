@@ -2,6 +2,7 @@
 import base64
 import copy
 import csv
+import gzip
 import io
 import json
 import re
@@ -10,7 +11,7 @@ from pathlib import Path
 
 from jlcq.bom import _group_rows
 from jlcq.web import Workspace
-from jlcq.reports import analyze, reprice
+from jlcq.reports import analyze, reprice, snapshot_data
 
 params = json.loads(Path("rates.json").read_text())
 workspace = None
@@ -114,6 +115,20 @@ def call(method, payload):
     data = json.loads(payload)
     if method == "codes":
         return json.dumps(codes(data["bom"]))
+    if method == "snapshot":
+        if workspace is None:
+            raise ValueError("Create a quote before sharing.")
+        q = enrich(workspace, reprice(workspace, data.get("changes", {})))
+        q["artwork"] = getattr(workspace, "artwork", None)
+        q["sources"] = {**q["sources"], **{k: "Shared selection" for k in q["changes"]}}
+        q["changes"] = {}
+        q.pop("catalog", None)
+        saved = snapshot_data(workspace, q, enrich)
+        raw = json.dumps(saved, allow_nan=False, separators=(",", ":")).encode()
+        if len(raw) > 64 * 1024 * 1024:
+            raise ValueError("Report too large to share. Export JSON instead.")
+        packed = base64.urlsafe_b64encode(gzip.compress(raw, compresslevel=5)).decode().rstrip("=")
+        return json.dumps(dict(packed=packed, name=q["name"], total=q["total"]))
     if method == "reprice":
         return json.dumps(enrich(workspace, reprice(workspace, data["changes"])))
     if method != "report":

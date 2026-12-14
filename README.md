@@ -33,6 +33,17 @@ Open **Change** beside a selected setting. Each alternative shows the new order
 total and how much it adds or saves. Choose **Select** to apply it. Some alternatives require a board redesign.
 An assumed value means the files did not determine the choice.
 
+### Share a browser quote
+
+On [Trace](https://raemond.com/jlc-quoter/), select **Share** to copy a link
+or download a self-contained HTML file. An agent can call
+`await window.jlcq.share()` and give the recipient the returned `url`.
+Use `await window.jlcq.share({download:true})` and attach the file if the URL
+is too long for chat or comes back null. No hosting account is required.
+The compressed quote is in the URL fragment or file. Treat both as private.
+Anyone with a copy can see the geometry, components, assumptions and prices.
+The saved selection becomes the starting point for one change at a time.
+
 ### Agent handoff
 
 For a report that works without the server, run

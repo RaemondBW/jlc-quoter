@@ -152,6 +152,10 @@ def agent_report(args, params):
 
 
 def snapshot(ws, result):
+    return standalone(snapshot_data(ws, result))
+
+
+def snapshot_data(ws, result, decorate=None):
     # Standalone files have no server. Precompute one-change cases and share
     # repeated BOM tables across the many choices with identical purchases.
     simulations, purchases = [], []
@@ -159,11 +163,20 @@ def snapshot(ws, result):
     variants.extend(("qty", n) for n, total in result["breaks"].items() if total is not None)
     for key, value in variants:
         section = "pcb" if key in ws.schema["pcb"] else "pcba"
-        data = {**ws.baseline, section: {**ws.baseline[section], key: value}}
+        data = dict(pcb=result["settings"], pcba=result["assembly"], enabled=ws.baseline["enabled"])
+        data[section] = dict(data[section], **{key: value})
         alt = ws.calculate(data)
+        if decorate:
+            alt.update(settings=data["pcb"], assembly=data["pcba"],
+                       missing_prices=[line["part"] for line in alt["parts"] if line["price_from"] == "none"])
+            decorate(ws, alt)
+            alt.pop("catalog", None)
+            if "available_assembly" in alt:
+                # The saved UI only needs the alternative totals and omitted references.
+                alt["available_assembly"].pop("parts", None)
         lines = alt.pop("parts")
         if lines not in purchases:
             purchases.append(lines)
         alt.update(settings=data["pcb"], assembly=data["pcba"], purchaseIndex=purchases.index(lines))
         simulations.append(dict(key=key, value=value, result=alt))
-    return standalone(dict(result, simulations=simulations, purchases=purchases))
+    return dict(result, simulations=simulations, purchases=purchases)
