@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import re
 import zipfile
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -469,14 +470,14 @@ def _read_files(path: str | Path) -> list[tuple[str, str]]:
             if f.is_file() and f.stat().st_size < 50_000_000:
                 out.append((str(f.relative_to(path)), f.read_bytes().decode(errors="replace")))
         return out
-    with zipfile.ZipFile(path) as z:
-        for n in z.namelist():
-            if n.endswith("/") or "__MACOSX" in n:
-                continue
-            data = z.read(n)
-            if n.lower().endswith(".zip"):
-                continue
-            out.append((n, data.decode(errors="replace")))
+    try:
+        with zipfile.ZipFile(path) as z:
+            for n in z.namelist():
+                if n.lower().endswith(("/", ".zip")) or "__MACOSX" in n:
+                    continue
+                out.append((n, z.read(n).decode(errors="replace")))
+    except (zipfile.BadZipFile, zlib.error, RuntimeError) as e:     # RuntimeError: a password, an unknown compression
+        raise ValueError(f"{path.name}: {e}") from None
     return out
 
 

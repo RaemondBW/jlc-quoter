@@ -36,7 +36,9 @@ def _parse_val(v: str):
 def _sets(pairs: list[str] | None) -> dict:
     out = {}
     for s in pairs or []:
-        k, _, v = s.partition("=")
+        k, eq, v = s.partition("=")
+        if not eq:
+            raise ValueError(f"expected KEY=VAL, got {s}")
         out[k.strip()] = _parse_val(v.strip())
     return out
 
@@ -330,9 +332,9 @@ def main(argv: list[str] | None = None) -> None:
 
     a = ap.parse_args(argv)
     params_path = Path(a.params) if a.params else P.DEFAULT_PARAMS
-    doc = P.load(params_path)
-    p = P.plain(doc)
     try:
+        doc = P.load(params_path)
+        p = P.plain(doc)
         if a.cmd == "report":
             from .reports import agent_report
             agent_report(a, p)

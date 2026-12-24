@@ -4,6 +4,7 @@ import json
 import math
 import secrets
 import tempfile
+import traceback
 import zipfile
 from dataclasses import asdict
 from pathlib import Path
@@ -259,6 +260,9 @@ def serve(params, port=8765):
                 self.respond(result)
             except (LookupError, ValueError, TypeError, OSError, zipfile.BadZipFile, ArithmeticError) as exc:
                 self.respond({"error": str(exc) or "Invalid production files"}, status=400)
+            except Exception as exc:
+                traceback.print_exc()
+                self.respond({"error": f"Could not quote these files ({type(exc).__name__}: {exc})"}, status=500)
 
     with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
         print(f"JLC Quoter at http://127.0.0.1:{server.server_port}  (Ctrl+C to stop)", flush=True)
