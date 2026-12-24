@@ -668,7 +668,7 @@ def _common(rep: Report, src: str, out: Outline, *, pads, vias, widths, layers) 
         rep.set("backdrill", True, src, f"{sum(v['backdrill'] for v in vias)} backdrilled vias")
 
     # via in pad: a via inside an SMD pad (copper pad with paste, or any smd pad)
-    smd = [p for p in pads if p["type"] == "smd" and any(l.endswith(".Cu") for l in p["layers"])]
+    smd = [p for p in pads if p["type"] in ("smd", "connect") and any(l.endswith(".Cu") for l in p["layers"])]
     vip = []
     if smd and vias:
         grid = defaultdict(list)
@@ -744,13 +744,18 @@ def _common(rep: Report, src: str, out: Outline, *, pads, vias, widths, layers) 
     # gold fingers: SMD pads without paste that reach the board edge, 3+ in a row
     if out.segs and "gold_fingers" not in rep.spec:
         cand = [p for p in smd if not any("Paste" in l for l in p["layers"])
-                and _edge_reach(p, out) < 0.3 and max(p["w"], p["h"]) >= 1.5 * min(p["w"], p["h"])]
+                and _finger(p["w"], p["h"]) and _edge_reach(p, out) < 0.3]
         rows = defaultdict(list)
         for p in cand:
             rows[(p["ref"], round(p["y"] if p["w"] < p["h"] else p["x"], 0))].append(p)
         fingers = [r for r in rows.values() if len(r) >= 3]
         if fingers:
             rep.set("gold_fingers", True, src, f"{sum(len(r) for r in fingers)} edge-connector pads at the board edge")
+
+
+def _finger(w: float, h: float) -> bool:
+    """Shaped like an edge connector's contact."""
+    return min(w, h) < 5 and max(w, h) >= 1.5 * min(w, h)
 
 
 def _edge_reach(p, out: Outline) -> float:
@@ -949,7 +954,7 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
             has_paste = bool(grid_p) and any(x0 <= q.x <= x1 and y0 <= q.y <= y1
                                              for q in grid_p.get((int(s.x // 2), int(s.y // 2)), []))
             smd_fn = re.search(r"smdpad|bgapad|connectorpad|heatsinkpad|testpad", fn)
-            if smd_fn or has_paste or (not fn and s.kind == "flash"):
+            if smd_fn or has_paste or (not fn and (s.kind == "flash" or _finger(s.w, s.h))):
                 # no paste and no X2 function: an SMD pad only if the mask opens over it
                 if not (smd_fn or has_paste):
                     if not (side in gmask and at(gmask[side], s.x, s.y)):
@@ -1005,9 +1010,11 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
                         d = 9.0
                     if d > 0.05 and (d < 2 and not out.inside(*c) or not (ob[0] <= c[0] <= ob[2] and ob[1] <= c[1] <= ob[3])):
                         outside.append(c)
-                if len(outside) >= 2:
+                if len(outside) >= 2 and (out.inside(s.x, s.y) or any(out.inside(*c) for c in pts)):   # it crosses the edge
                     xs = [c[0] for c in outside]; ys = [c[1] for c in outside]
-                    over += max(max(xs) - min(xs), max(ys) - min(ys), 0.5)
+                    length = max(max(xs) - min(xs), max(ys) - min(ys))
+                    if not (_finger(s.w, s.h) and length < min(s.w, s.h) + 0.05):      # a gold finger's end
+                        over += max(length, 0.5)
         if over > 2:
             rep.set("edge_plating", True, src, f"copper reaches past the board edge ({over:.0f} mm)")
 

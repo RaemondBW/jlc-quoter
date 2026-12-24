@@ -73,3 +73,32 @@ def test_design_pad_angle_is_absolute(tmp_path):
         (via (at {via[0]} {via[1]}) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu"))""").facts["via_in_pad"]
     assert pcb("", 31.2, 20) == 1 and pcb("", 30, 21.2) == 0       # KiCad leaves out an angle of 0
     assert pcb(" 270", 31.2, 20) == 0 and pcb(" 270", 30, 21.2) == 1
+
+
+# ---- edge plating and gold fingers
+
+@pytest.mark.parametrize("copper, plated", [
+    (flash([(80 + 3 * i, 60) for i in range(4)]), None),                                  # parts parked beside the board
+    ("".join(region(rect(5 * i, -7, 5 * i + 3, -5)) for i in range(8)), None),            # a layer label below it
+    (region(rect(1, .5, 60.5, 39.5)), True)], ids=["parked", "label", "across"])          # a pour across one edge
+def test_edge_plating(board, copper, plated):
+    assert board(gtl=gerber(copper, "R,1X0.6")).fields.get("edge_plating") == plated
+
+
+@pytest.mark.parametrize("draw", ["flash", "region"])
+@pytest.mark.parametrize("w", [1.5, 0.35])
+def test_gold_fingers_past_the_edge(board, draw, w):
+    xs = [10 + 2.54 * i for i in range(8)]
+    pads = flash([(x, 2.4) for x in xs]) if draw == "flash" else \
+        "".join(region(rect(x - w / 2, -.2, x + w / 2, 5)) for x in xs)
+    cu = gerber(pads, f"R,{w}X5.2")
+    f = board(gtl=cu, gts=cu).fields
+    assert f.get("gold_fingers") and not f.get("edge_plating")
+
+
+def test_gold_fingers_of_a_design(tmp_path):
+    edge = [f'(gr_line (start {a} {b}) (end {c} {d}) (layer "Edge.Cuts"))'
+            for (a, b), (c, d) in zip(rect(0, 0, 60, 40), rect(0, 0, 60, 40)[1:])]
+    pads = [f'(pad "{i}" connect rect (at {2.54 * i} 0) (size 1.5 5) (layers "F.Cu" "F.Mask"))' for i in range(8)]
+    rep = kicad(tmp_path, *edge, f'(footprint "J" (layer "F.Cu") (at 10 37.4) {" ".join(pads)})')
+    assert rep.fields.get("gold_fingers")
