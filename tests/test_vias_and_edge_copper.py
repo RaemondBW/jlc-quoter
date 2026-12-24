@@ -1,4 +1,6 @@
 """Vias in pads, and options read from copper, holes and the stackup."""
+import json
+
 import pytest
 
 from gerber_text import board, flash, gerber, rect, region  # noqa: F401 (board is a fixture)
@@ -114,3 +116,40 @@ def test_small_pad_holes_set_the_via_tier(board, tmp_path, hole, ring, tier):
     with_x2 = excellon([("; #@! TA.AperFunction,Plated,PTH,ComponentDrill\n", hole, [(30, 20)])])
     for drl in with_x2, excellon([("", hole, [(30, 20)])]):
         assert board(gtl=cu, gbl=cu, drl=drl).fields["min_via"] == tier
+
+
+# ---- the stackup
+
+def stackup(tmp_path, finish="ENIG", thickness=1.6, material="FR4"):
+    return kicad(tmp_path, f"""(general (thickness {thickness})) (setup (stackup (layer "dielectric 1" (type "core")
+        (thickness 1.5) (material "{material}")) (copper_finish "{finish}")))""")
+
+
+def test_unmatched_stackup_values_warn(board, tmp_path):
+    plain = stackup(tmp_path).warnings
+    extra = lambda **kw: [w for w in stackup(tmp_path, **kw).warnings if w not in plain]
+    w, = extra(finish="Immersion silver")
+    assert "'Immersion silver'" in w and "set pcb.finish" in w
+    w, = extra(finish="Hard gold")
+    assert "'Hard gold'" in w and "enig" in w
+    w, = extra(thickness=3.2)
+    assert "3.2 mm" in w and "quoted as 2 mm" in w
+    for name in ("Al", "Ceramic", "Polyolefin"):
+        w, = extra(material=name)
+        assert "the quote below is for FR-4" in w
+    for kw in (dict(finish="None"), dict(finish="HAL lead-free"), dict(thickness=1.61), dict(thickness=1.5),
+               dict(material="FR408-HR"), dict(material="7628"), dict(material="IS400")):
+        assert not extra(**kw), kw
+    note = {f.key: f.note for f in stackup(tmp_path, finish="Immersion tin").findings}["finish"]
+    assert "not in the files" not in note
+    job = '{"GeneralSpecs": {"Finish": "Immersion silver", "BoardThickness": 1.6}}'
+    assert sum("'Immersion silver'" in w for w in board({"b.gbrjob": job}).warnings) == 1
+
+
+def test_outer_copper_of_the_job_file(board):
+    def copper(*names):
+        stack = [{"Type": "Copper", "Name": n, "Thickness": 0.035 if n[0] in "TB" else 0.0175} for n in names]
+        spec = board({"b.gbrjob": json.dumps({"MaterialStackup": stack})}).fields
+        return spec["outer_copper_oz"], spec.get("inner_copper_oz")
+    assert copper("Top Layer", "Bottom Layer") == (1, None)
+    assert copper("Top Layer", "L2", "L3", "Bottom Layer") == (1, 0.5)

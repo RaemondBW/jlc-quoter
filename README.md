@@ -307,7 +307,8 @@ If `[pcb]` names no files, the `[pcba]` `design` / `gerbers` (used for pad count
    geometry (tested on attribute-stripped exports).
 
 What files can't say (outline tolerance, brand, packaging, reports, UL mark, build time) stays
-at JLC's default and is listed. Vias in pads are reported, not priced: JLC's form doesn't require
+at JLC's default and is listed. A finish, thickness or material in the design that has no price here
+gives a warning that names what is quoted instead. Vias in pads are reported, not priced: JLC's form doesn't require
 filled vias for them, but `jlcq detect` suggests `via_covering = "epoxy_filled"`.
 
 The test boards in `tests/data/` (made by `scripts/make_test_boards.py`) carry every feature.
