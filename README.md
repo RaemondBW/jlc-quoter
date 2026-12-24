@@ -56,7 +56,7 @@ The command prints JSON and writes a standalone HTML file with no production
 files embedded. Treat the report as sensitive. It includes board geometry,
 part identifiers, prices and warnings. Standalone reports support one change
 at a time. Reset to compare another choice.
-Use `report_path` to show the report. Review `status`, `missing_prices`,
+Use `report_path` to show the report. Review `status`, `missing_prices`, `not_in_library`,
 `sources`, `warnings` and `switches` before summarizing it. The CLI reads
 cached prices by default. Add `--lookup` to query external catalogs with part
 numbers. Missing prices yield a partial subtotal.
@@ -369,6 +369,8 @@ C431540 = 7        # MSK12C02 slide switch
 ```
 
 JLC won't place a part it has no stock of; the quote still counts it and prints a warning.
+A part that jlcsearch does not list is still priced, and named under the order total and in the
+report: JLC may refuse to place it even if its page shows stock, so check it on the order form.
 
 Results are cached in `.jlcq-cache/parts.json` for 14 days, so repeat quotes work offline.
 Use `--offline` to stay off the network and `--refresh` to re-fetch. Requests run one

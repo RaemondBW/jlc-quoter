@@ -73,6 +73,12 @@ class PartInfo:
             return int(m[1]) + tabs, True
         return n, guessed
 
+    @property
+    def in_library(self) -> bool:
+        """False if jlcsearch doesn't list the part. JLC's order form refuses such a part ("removed from our
+        assembly library") although its parts page still shows stock and prices [measured once]."""
+        return not any(e.startswith("JLC library: not found") for e in self.errors)
+
 
 def _ladder(ladder: list[list[float]], qty: int) -> float:
     price = ladder[0][1]                   # below the first break: first-break price
@@ -158,7 +164,7 @@ def fetch(code: str) -> PartInfo:
             if (hit.get("package") or "").lower().startswith("plugin"):
                 info.tht = True
         else:
-            info.errors.append("JLC library: not found (not assemblable from JLC stock?)")
+            info.errors.append("JLC library: not found (JLC may refuse it in assembly)")
     except Exception as e:
         info.errors.append(f"JLC library: {e}")
     time.sleep(PAUSE_S)

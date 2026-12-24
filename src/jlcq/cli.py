@@ -137,6 +137,10 @@ def cmd_quote(a, p) -> None:
             total += aq.total
             label = "PARTIAL TOTAL, UNPRICED PARTS" if stats and stats.incomplete else "ORDER TOTAL"
             print(f"\n== {label} (excl. shipping/tax) {total:.2f}   ${total / n:.4f}/{unit}")
+            missing = [l.part for l in stats.lines if not l.in_library] if stats else []
+            if missing:
+                print(f"  ! Not in JLC's assembly library according to jlcsearch: {', '.join(missing)}. JLC may refuse "
+                      "to place them. Check them on the order form before relying on this total.")
         return
     print(f"{'qty':>6} {'pcb':>10} {'assembly':>10} {'(parts)':>10} {'total':>10} {'per unit':>10}  tier / unit")
     cache = {}
