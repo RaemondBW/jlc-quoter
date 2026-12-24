@@ -786,6 +786,7 @@ def from_job(data: dict, rep: Report) -> None:
 def from_gerbers(path: str | Path, rep: Report) -> None:
     src = "gerbers"
     layers = G.load(path)
+    empty = {l.name for l in layers if l.role == "drill" and not l.holes}
     # job file inside the set
     for name, text in G._read_files(path):
         if name.lower().endswith(".gbrjob"):
@@ -793,6 +794,9 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
                 from_job(json.loads(text), rep)
             except ValueError:
                 pass
+        elif name in empty and re.search(r"^\s*X[-+\d]", text, re.M):
+            rep.warnings.append(f"{name}: no tool sizes found, so its holes are not counted. Export the drill file "
+                                "with a tool list in its header, or set pcb.min_via")
     cu = sorted([l for l in layers if l.role == "copper"], key=lambda l: l.index)
     n_cu = len(cu)
     if n_cu:

@@ -103,7 +103,7 @@ def _role_from_attrs(attrs: dict[str, str]) -> tuple[str, str, int] | None:
         return "legend", "top" if parts[1].lower().startswith("top") else "bottom", 0
     if head == "profile":
         return "outline", "", 0
-    if head in ("plated", "nonplated"):
+    if head in ("plated", "nonplated", "mixedplating"):
         return "drill", "", 0
     if head.startswith("drillmap") or head in ("other", "componentoutline", "keepout", "assemblydrawing",
                                                "fabricationdrawing", "glue", "drawing", "courtyard"):
@@ -128,6 +128,8 @@ def classify(name: str, text: str) -> tuple[str, str, int, dict[str, str]]:
             if role == "copper" and side == "inner":
                 m = re.search(r"(\d+)", Path(n).suffix) or re.search(r"in(\d+)", n)
                 return role, side, (int(m[1]) + 1) if m else 0, attrs
+            if role == "drill" and "%FS" in text:
+                return "other", "", 0, attrs          # a drill drawing: Gerber drill files carry X2 attributes
             return role, side, 0, attrs
     return "other", "", 0, attrs
 
@@ -385,12 +387,14 @@ def parse_excellon(text: str, name: str = "") -> tuple[list[Hole], dict[str, str
     # coordinate format for integer coordinates (no decimal point)
     lz = re.search(r"^\s*(?:INCH|METRIC),\s*(LZ|TZ)", text, re.M)
     fmt_int = (2, 4) if unit == 25.4 else (3, 3)
-    if m := re.search(r";\s*FORMAT\s*\{?\s*(\d)[:.](\d)", text):
+    if m := re.search(r";\s*(?:FILE_)?FORMAT\s*=?\s*\{?\s*(\d)[:.](\d)", text):   # KiCad ={2:4/, Altium =2:5
         fmt_int = (int(m[1]), int(m[2]))
+    elif m := re.search(r"^\s*(?:INCH|METRIC),(?:LZ|TZ),(0+)\.(0+)", text, re.M):
+        fmt_int = (len(m[1]), len(m[2]))
     tools: dict[str, tuple[float, str]] = {}
     holes: list[Hole] = []
     cur = None
-    tool_fn = ""
+    tool_fn = section = ""
     x = y = 0.0
     routing = False
     route_start = None
@@ -415,11 +419,14 @@ def parse_excellon(text: str, name: str = "") -> tuple[list[Hole], dict[str, str
         if m := re.match(r"; #@! TA\.AperFunction,(.*)", line):
             tool_fn = m[1]
             continue
+        if m := re.match(r";\s*TYPE=(NON_)?PLATED", line):      # Altium: for the tools that follow
+            section = "nonplated" if m[1] else "plated"
+            continue
         if line.startswith(";"):
             continue
         if m := re.match(r"T(\d+)(?:F\d+)?(?:S\d+)?C([\d.]+)", line):
             tools[m[1].lstrip("0") or "0"] = (float(m[2]) * unit, tool_fn)
-            f = tool_fn.lower()
+            f = tool_fn.lower() or section
             if "nonplated" in f:
                 plated_flags[m[1].lstrip("0") or "0"] = False
             elif "plated" in f:
@@ -459,6 +466,13 @@ def parse_excellon(text: str, name: str = "") -> tuple[list[Hole], dict[str, str
     return holes, attrs
 
 
+def _drilled(shapes: list[Shape], attrs: dict[str, str]) -> list[Hole]:
+    """The holes of a drill file in Gerber format: flashes are holes, draws are slots."""
+    plated = not attrs.get("FileFunction", "").lower().startswith("nonplated")
+    return [Hole((s.x0 + s.x) / 2, (s.y0 + s.y) / 2, s.w, plated, s.func, (s.x0, s.y0, s.x, s.y)) if s.kind == "draw"
+            else Hole(s.x, s.y, s.w, plated, s.func) for s in shapes if s.kind in ("flash", "draw")]
+
+
 # --------------------------------------------------------------------------- loading
 
 def _read_files(path: str | Path) -> list[tuple[str, str]]:
@@ -488,7 +502,9 @@ def load(path: str | Path) -> list[Layer]:
         if not soft and (m := re.search(r"(KiCad|Altium|EasyEDA|EAGLE|Eagle|Pads|Allegro|DipTrace|Proteus)", text[:3000])):
             soft = m[1]
         lay = Layer(name, role, side, idx, attrs, software=soft)
-        if role == "drill":
+        if role == "drill" and "%FS" in text:       # KiCad's "Gerber X2" drill files
+            lay.holes = _drilled(parse_gerber(text), attrs)
+        elif role == "drill":
             lay.holes, dattrs = parse_excellon(text, name)
             lay.attrs.update(dattrs)
         elif role in ("copper", "mask", "paste", "legend", "outline"):
