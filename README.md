@@ -152,6 +152,7 @@ remains in the estimate. Apply substitutions to the BOM before comparing orders.
 - For a detected customer panel the BOM and CPL are assumed to cover the
   full panel. Quantity counts panels. Set the actual array dimensions
   (e.g. `-s pcb.panel_x=2 -s pcb.panel_y=1`) for a per-board BOM instead.
+  References that the panel's gerbers repeat on every board are then counted once.
 - The quote prices the detected via tier. On OpenFlops the 0.2 mm drills add
   $17.91 to the five-board order. The saved $73.20 order used the default
   pricing reproduced by `-s pcb.min_via=0.3`. Verify the manufacturing

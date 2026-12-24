@@ -21,7 +21,7 @@ Counting rules:
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from .gerbers import _read_files, parse_gerber
@@ -112,9 +112,11 @@ def count_pads_kicad(path: str | Path) -> dict[str, int]:
     return out
 
 
-def count_pads(path: str | Path) -> dict[str, int]:
+def count_pads(path: str | Path, boards: int = 1, apart: float = 0.0) -> dict[str, int]:
     """{reference: solder pads} from a .kicad_pcb file, or a gerber zip or folder. Empty if the
-    gerbers carry no pad attributes (older or non-X2 exports)."""
+    gerbers carry no pad attributes (older or non-X2 exports). `boards` is the number of boards on
+    a panel: gerbers show a reference once per board, and it is counted on one of them. A part with all
+    its pads within `apart` mm is on one board only."""
     if str(path).endswith(".kicad_pcb"):
         return count_pads_kicad(path)
     best: dict[str, int] = {}
@@ -128,5 +130,10 @@ def count_pads(path: str | Path) -> dict[str, int]:
         if (function and function[1] != "Copper") or re.search(other, Path(name).name, re.I):
             continue
         for ref, pads in _pads_in(text).items():
-            best[ref] = max(best.get(ref, 0), _count(pads))
+            n = _count(pads)
+            spots = Counter(pin for pin, *_ in {(pin, round(x, 2), round(y, 2)) for pin, x, y in pads})
+            _, xs, ys = zip(*pads)
+            if max(max(xs) - min(xs), max(ys) - min(ys)) >= apart and all(k % boards == 0 for k in (n, *spots.values())):
+                n //= boards
+            best[ref] = max(best.get(ref, 0), n)
     return best
