@@ -105,6 +105,7 @@ full estimate partial. Unknown inventory stays in the reduced estimate and
 is flagged. Check the hand-solder list for quantities and references.
 
 You can drop a local `parts.json` from the CLI cache alongside the boards.
+Empty fields in a cached record do not replace online data.
 Only matching BOM entries are included in the report. Inventory with a
 timestamp expires after 72 hours. Browser estimates include dated JLC data
 for C18212911 and C356849, including Standard-only and X-ray flags. These
