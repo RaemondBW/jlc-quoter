@@ -44,6 +44,7 @@ const glossary={
  etest:"Electrical testing for opens and shorts in the bare board.",
  designs:"Additional distinct circuit designs fabricated on the same panel.",
  big_board:"Extra handling for boards above the standard fabrication area.",
+ long_side:"Surcharge for boards or panels with a side of 600 mm or more.",
  edge_rounding:"Deburring or rounding the edges of small boards.",
  setup:"Preparing the assembly line and placement program for the run. This is a batch fee, not a fee per component.",
  panel:"Extra setup for multiple designs assembled on one panel.",
