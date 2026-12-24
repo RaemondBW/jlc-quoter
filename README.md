@@ -372,10 +372,12 @@ JLC won't place a part it has no stock of; the quote still counts it and prints 
 A part that jlcsearch does not list is still priced, and named under the order total and in the
 report: JLC may refuse to place it even if its page shows stock, so check it on the order form.
 
-Results are cached in `.jlcq-cache/parts.json` for 14 days, so repeat quotes work offline.
-Use `--offline` to stay off the network and `--refresh` to re-fetch. Requests run one
-at a time with a pause between them. `params.toml` `[pcba.parts]` chooses between LCSC
-ladder prices (default) and JLC's flat library price. Record JLC's real component total
+Results are cached in `.jlcq-cache/parts.json` for 14 days, so repeat quotes work offline. A source
+that didn't answer is asked again on the next run, and what is already cached from it is kept.
+Use `--offline` to stay off the network (data older than 14 days gives a warning) and `--refresh`
+to re-fetch. Requests run one
+at a time with a pause between them. `price_source` in `params.toml` `[pcba.parts]` chooses
+between JLC's own price ladder (default) and LCSC's. Record JLC's real component total
 as `observed.parts` to see which one matches better.
 
 Pass `cpl = "x_cpl.csv"` in a job (or `--cpl` to `jlcq bom`) to detect bottom-side parts.

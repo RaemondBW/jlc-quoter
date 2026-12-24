@@ -95,6 +95,13 @@ def print_bom(st: B.BomStats) -> None:
 
 def cmd_quote(a, p) -> None:
     db = _db(a)
+    try:
+        _quote(a, p, db)
+    finally:
+        db.save()      # what was looked up stays, even when the BOM has an error
+
+
+def _quote(a, p, db) -> None:
     path = Path(a.job)
     if path.suffix.lower() == ".toml":
         if a.bom or a.cpl:
@@ -119,7 +126,6 @@ def cmd_quote(a, p) -> None:
     qtys = _qtys(a.qty)
     if not qtys or len(qtys) == 1:
         pcb, pq, aq, stats = _job_quotes(job, path.parent, p, qtys[0] if qtys else None, db)
-        db.save()
         unit = "panel" if pcb.panel == "customer" and pcb.boards_per_panel == 1 else "board"
         print_quote(_pcb_title(pcb), pq, pcb.qty * pcb.boards_per_panel, unit)
         total = pq.total
@@ -160,7 +166,6 @@ def cmd_quote(a, p) -> None:
         unit = "panel" if pcb.panel == "customer" and pcb.boards_per_panel == 1 else "board"
         print(f"{q:>6} {pq.total:>10.2f} {at:>10.2f} {parts:>10.2f} {pq.total + at:>10.2f} "
               f"{(pq.total + at) / divisor:>10.4f}  {tier} / {unit}")
-    db.save()
 
 
 def _toml_val(v) -> str:
@@ -241,8 +246,10 @@ def cmd_calibrate(a, p, doc, params_path) -> None:
 
 def cmd_bom(a, p) -> None:
     db = _db(a)
-    st = B.analyze(a.bom, a.boards, p, db, a.cpl, pads_by_ref=_pads(a.design, a.gerbers), gerbers=a.gerbers)
-    db.save()
+    try:
+        st = B.analyze(a.bom, a.boards, p, db, a.cpl, pads_by_ref=_pads(a.design, a.gerbers), gerbers=a.gerbers)
+    finally:
+        db.save()
     print_bom(st)
     print(f"SMT joints/board {st.smt_joints}, THT joints/board {st.tht_joints}, sides {st.sides}")
     print(f"unique: {st.unique_basic} basic, {st.unique_extended} extended, {st.unique_preferred} preferred")
