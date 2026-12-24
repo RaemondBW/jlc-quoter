@@ -191,6 +191,8 @@ def cmd_detect(a, p) -> None:
             continue
         print(f"{k} = {_toml_val(v)}")
     if a.qty:
+        if "size" not in fields_:
+            raise ValueError("No board dimensions detected. Set pcb.size or include the outline.")
         fields_.pop("via_in_pad", None)
         spec = PcbSpec.from_dict(fields_)
         print()

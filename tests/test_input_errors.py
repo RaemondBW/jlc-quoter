@@ -68,6 +68,15 @@ def test_job_sections_are_checked(tmp_path):
             _job_quotes(bad, tmp_path, p, None)
 
 
+def test_detect_without_outline_prints_no_price(tmp_path, capsys):
+    with zipfile.ZipFile(tmp_path / "b.zip", "w") as z:
+        for name in ("b.gtl", "b.gbl"):
+            z.writestr(name, "%FSLAX46Y46*%\n%MOMM*%\n%ADD10C,1*%\nD10*\nX0Y0D03*\nM02*\n")
+    with pytest.raises(SystemExit, match="No board dimensions"):
+        cli.main(["detect", str(tmp_path / "b.zip"), "-q", "5"])
+    assert "TOTAL" not in capsys.readouterr().out
+
+
 def test_server_answers_every_error(monkeypatch):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
