@@ -1,6 +1,7 @@
-"""Joint counts from package names, and spare parts."""
+"""Joint counts from package names, spare parts, and the assembly probe plan."""
 import json
 import time
+import tomllib
 
 import pytest
 
@@ -15,10 +16,12 @@ def p():
 
 @pytest.fixture
 def analyze(tmp_path, p):
-    """analyze(BOM text, boards, part data, **options)"""
-    def run(text, boards=5, db=None, **kw):
+    """analyze(BOM text, boards, part data, cpl=CPL text, **options)"""
+    def run(text, boards=5, db=None, cpl=None, **kw):
         (tmp_path / "bom.csv").write_text(text)
-        return bom.analyze(tmp_path / "bom.csv", boards, p, db, **kw)
+        if cpl:
+            (tmp_path / "cpl.csv").write_text(cpl)
+        return bom.analyze(tmp_path / "bom.csv", boards, p, db, tmp_path / "cpl.csv" if cpl else None, **kw)
     return run
 
 
@@ -64,3 +67,17 @@ def test_recorded_spares(analyze, db, p, code, need, bought):
         data[code]["jlc_detail"] = with_detail
         line, = analyze(f"part,qty\n{code},{need}\n", boards=1, db=db(data, offline=True), tier="standard").lines
         assert line.buy == bought
+
+
+def test_probe_plan_matches_its_boms(tmp_path, analyze, db):
+    """The plan's counts are what the BOM reader finds, so a filled-in plan tests the prices only."""
+    from jlcq.boards import BASIC_R, HEADER, generate
+    data = {c: dict(type="basic", package="0603", jlc_detail=True, jlc_loss=10, jlc_least=20) for c, _ in BASIC_R}
+    data[HEADER[0]] = dict(type="extended", package="Plugin", tht=True, pins=10)
+    generate(tmp_path, [2], "pcba")
+    for q in tomllib.loads((tmp_path / "plan-pcba.toml").read_text())["quote"]:
+        spec = q["spec"]["pcba"]
+        files = [(tmp_path / q["gerber"].replace(".zip", f"_{kind}.csv")).read_text() for kind in ("bom", "cpl")]
+        st = analyze(files[0], spec["qty"], db(data, offline=True), cpl=files[1], tier=spec["tier"])
+        for key in ("smt_joints", "extra_smt_joints", "tht_joints", "extra_tht_joints", "unique_basic", "unique_extended", "sides"):
+            assert getattr(st, key) == spec.get(key, 1 if key == "sides" else 0), (q["name"], key)

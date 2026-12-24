@@ -395,7 +395,6 @@ files with each spec already filled in:
   | `pcba-5basic` | unique-part count (5 basic parts, 200 joints) |
   | `pcba-tht` | through-hole: 1x10 header C57369 (likely extended) + 10 resistors |
   | `pcba-double` | parts on both sides |
-  | `pcba-mix` (hand-made `_bom.csv`/`_cpl.csv` for `pcba-r100.zip`) | RP2040 (extended), NE555 (preferred), 4-pin THT header, 10x 0402 on the bottom |
 
 The generator is checked with [gerbonara](https://gitlab.com/gerbolyze/gerbonara):
 every file parses and every outline matches its intended size.
