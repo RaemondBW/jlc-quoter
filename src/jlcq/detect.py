@@ -448,13 +448,21 @@ def from_design(path: str | Path, rep: Report) -> None:
             if m is None:     # KiCad 5/6 arcs: (start centre) (end point) (angle)
                 c = P("start"); e = P("end"); ang = _f(n, "angle", default=90)
                 r = math.hypot(e[0] - c[0], e[1] - c[1]); a0 = math.atan2(e[1] - c[1], e[0] - c[0])
-                pts = [(c[0] + r * math.cos(a0 + math.radians(ang) * k / 16), c[1] + r * math.sin(a0 + math.radians(ang) * k / 16)) for k in range(17)]
+                pts = G.arc(*c, r, a0, a0 + math.radians(ang))
             else:
                 pts = _arc3(a, m, b)
             segs.extend((*pts[i], *pts[i + 1]) for i in range(len(pts) - 1))
         elif kind in ("poly", "curve"):
-            pts_n = _kv(n, "pts")
-            pts = [_xf(fx, fy, frot, float(p[1]), float(p[2])) for p in pts_n[1:] if p[0] == "xy"] if pts_n else []
+            pts = []
+            for p in (_kv(n, "pts") or [])[1:]:
+                if p[0] == "xy":
+                    pts.append((float(p[1]), float(p[2])))
+                elif p[0] == "arc":
+                    pts += _arc3(*((float(q[1]), float(q[2])) for q in (_kv(p, k) for k in ("start", "mid", "end"))))
+            if kind == "curve" and len(pts) == 4:       # cubic Bezier: the board doesn't reach its control points
+                pts = [tuple((1-t)**3 * a + 3*t*(1-t)**2 * b + 3*t*t*(1-t) * c + t**3 * d for a, b, c, d in zip(*pts))
+                       for t in (k / 32 for k in range(33))]
+            pts = [_xf(fx, fy, frot, *q) for q in pts]
             if kind == "poly" and pts:
                 pts.append(pts[0])
             segs.extend((*pts[i], *pts[i + 1]) for i in range(len(pts) - 1))
@@ -550,7 +558,7 @@ def from_design(path: str | Path, rep: Report) -> None:
         rep.facts["order_number_position"] = True
 
 
-def _arc3(a, m, b, n=16):
+def _arc3(a, m, b):
     (x1, y1), (x2, y2), (x3, y3) = a, m, b
     d = 2 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2))
     if abs(d) < 1e-12:
@@ -561,7 +569,7 @@ def _arc3(a, m, b, n=16):
     a1, a2, a3 = (math.atan2(p[1] - uy, p[0] - ux) for p in (a, m, b))
     ccw = (a2 - a1) % (2 * math.pi) < (a3 - a1) % (2 * math.pi)
     span = (a3 - a1) % (2 * math.pi) if ccw else -((a1 - a3) % (2 * math.pi))
-    return [(ux + r * math.cos(a1 + span * k / n), uy + r * math.sin(a1 + span * k / n)) for k in range(n + 1)]
+    return G.arc(ux, uy, r, a1, a1 + span)
 
 
 def _in_pad(x, y, p, grow=0.0) -> bool:
