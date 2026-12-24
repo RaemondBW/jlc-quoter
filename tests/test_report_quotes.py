@@ -7,7 +7,7 @@ import pytest
 
 from jlcq import cli, params
 from jlcq.jobs import _job_quotes
-from jlcq.reports import analyze, reprice
+from jlcq.reports import analyze, reprice, snapshot_data
 from jlcq.web import Workspace
 
 DATA = Path(__file__).parent / "data"
@@ -70,3 +70,11 @@ def test_detected_values_jlc_lacks_are_priced_as_default(ws):
     spec, pq, *_ = _job_quotes({"pcb": {"design": "b.kicad_pcb"}}, ws.root, ws.params, None)
     assert (spec.color, spec.silk_color) == ("green", "white")
     assert sum(w.startswith(("JLC has no color #2d3e50ff", "JLC has no silk color yellow")) for w in pq.warnings) == 2
+
+
+def test_saved_report_keeps_design_warnings(ws):
+    board = DATA / "feat4-gerbers.zip"
+    q = analyze(ws, dict(files={"gerbers": b64encode(board.read_bytes())}))
+    assert ws.metadata["warnings"]
+    for saved in snapshot_data(ws, q)["simulations"]:
+        assert set(ws.metadata["warnings"]) <= set(saved["result"]["warnings"])
