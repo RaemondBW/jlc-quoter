@@ -11,6 +11,8 @@ from http.client import HTTPConnection
 import pytest
 
 from jlcq import cli, params, reports
+from jlcq.jobs import _job_quotes
+from jlcq.model import PcbSpec
 from jlcq.web import serve
 
 
@@ -49,6 +51,21 @@ def test_user_mistakes_end_in_one_error_line(tmp_path):
             cli.main([command, str(text)])
     with pytest.raises(SystemExit, match="error: .*nosuch.toml"):
         cli.main(["--params", "nosuch.toml", "pcb"])
+
+
+def test_bad_pcb_values():
+    for bad in ({"size": "100"}, {"size": "axb"}, {"size": "0x50"}, {"qty": 0}, {"panel_x": 0}, {"designs": -1}, {"finish": 5},
+                {"qty": "abc"}, {"width_mm": True}):
+        with pytest.raises(ValueError):
+            PcbSpec.from_dict(bad)
+    assert PcbSpec.from_dict({"finish": "ENIG"}).finish == "enig"
+
+
+def test_job_sections_are_checked(tmp_path):
+    p = params.plain(params.load())
+    for bad in ({}, {"pcb": {}}, {"pbc": {"qty": 5}}):
+        with pytest.raises(ValueError):
+            _job_quotes(bad, tmp_path, p, None)
 
 
 def test_server_answers_every_error(monkeypatch):
