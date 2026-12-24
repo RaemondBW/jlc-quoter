@@ -1,8 +1,10 @@
 """BOM CSV -> assembly stats (joints, unique part counts, parts cost with attrition).
 
-Two BOM formats are accepted (header names are case-insensitive):
+Two BOM formats are accepted (header names are case-insensitive, separators and encodings are
+listed in placements.read_rows):
 
 1. JLC's format: `Comment, Designator, Footprint, LCSC Part #`. Qty = number of designators.
+   Exports with the names in LCSC_COLS, REF_COLS and QTY_COLS (KiCad, EasyEDA) work too.
 2. jlcq's format, where every column except qty (or designator) is optional:
      part        LCSC number (C25804) or any id; rows with the same part are merged
      qty         placements per board (or a `designator` column to count)
@@ -21,16 +23,18 @@ Any blank column is filled from LCSC/JLC data when the part is an LCSC number
 
 from __future__ import annotations
 
-import csv
 import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .parts import PartDB, guess_joints
-from .placements import read_cpl, infer_pads
+from .placements import board_side, infer_pads, read_cpl, read_rows
 
-LCSC_COLS = ("lcsc", "lcsc part #", "lcsc part", "lcsc part number", "jlcpcb part #", "jlc part #", "part")
+LCSC_COLS = ("lcsc", "lcsc part #", "lcsc part", "lcsc part number", "jlcpcb part #", "jlcpcb part", "jlc part #",
+             "supplier part", "part")
+REF_COLS = ("designator", "designators", "reference", "references", "reference(s)", "ref", "refs")
+QTY_COLS = ("qty", "quantity")
 
 
 @dataclass
@@ -84,8 +88,27 @@ def unit_price(spec: str, n: int) -> float:
     return price
 
 
+def _first(r: dict, columns) -> str:
+    return next((r[c] for c in columns if r.get(c)), "")
+
+
+def _code(s: str) -> str:
+    return s.upper() if re.fullmatch(r"[cC]\d+", s) else s
+
+
 def _designators(s: str) -> list[str]:
-    return [d for d in re.split(r"[\s,;]+", s or "") if d]
+    refs = []
+    for d in re.split(r"[\s,;]+", s or ""):
+        m = re.fullmatch(r"([A-Za-z_]+)(\d+)-\1(\d+)", d)      # KiCad writes R1-R4 for four parts
+        if m and int(m[2]) < int(m[3]):
+            refs += [m[1] + str(n).zfill(len(m[2])) for n in range(int(m[2]), int(m[3]) + 1)]
+        elif d:
+            refs.append(d)
+    return refs
+
+
+def read_bom(raw: bytes) -> list[dict[str, str]]:
+    return read_rows(raw, {*LCSC_COLS, *REF_COLS, *QTY_COLS}, "BOM")
 
 
 def _group_rows(rows):
@@ -95,12 +118,10 @@ def _group_rows(rows):
     for i, r in enumerate(rows):
         if r.get("dnp", "").lower() in ("1", "true", "yes", "dnp", "x"):
             continue
-        code = next((r[c] for c in LCSC_COLS if r.get(c)), "")
-        if re.fullmatch(r"[cC]\d+", code):
-            code = code.upper()
+        code = _code(_first(r, LCSC_COLS))
         part = code or r.get("comment") or r.get("value") or f"row{i + 1}"
-        refs = _designators(r.get("designator") or r.get("reference") or r.get("ref", ""))
-        raw = r.get("qty") or r.get("quantity") or str(len(refs))
+        refs = _designators(_first(r, REF_COLS))
+        raw = _first(r, QTY_COLS) or str(len(refs))
         if not float(raw).is_integer() or float(raw) < 0:
             raise ValueError(f"{part}: invalid quantity {raw}")
         qty = int(float(raw))
@@ -124,7 +145,7 @@ def _group_rows(rows):
                 raise ValueError(f"{part}: conflicting {field} in BOM")
             if r.get(field):
                 first[field] = r[field]
-        side = (r.get("side") or "top").lower()
+        side = board_side(r.get("side", ""))
         all_refs.extend((ref, side) for ref in refs)
         if not refs:
             sides.add(side)
@@ -176,17 +197,21 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
     seen: set[str] = set()
     sides: set[str] = set()
     smt_sides: set[str] = set()
-    with open(path, newline="", encoding="utf-8-sig") as f:
-        rows = [{(k or "").strip().lower(): (v or "").strip() for k, v in r.items()} for r in csv.DictReader(f)]
-
+    rows = read_bom(Path(path).read_bytes())
     if not rows:
         raise ValueError("empty BOM")
     for code, part, r, entries, part_sides in _group_rows(rows):
         qty = r["_qty"]
         refs = [ref for ref, _ in entries]
+        for ref in refs:
+            if ref in placements and placements[ref].repeated:
+                raise ValueError(f"{cpl}: duplicate CPL designator {ref}")
         missing = [ref for ref in refs if ref not in placements]
         if cpl and missing:
             st.warnings.append(f"{part}: missing from CPL: {', '.join(missing)} (still counted)")
+        elif cpl and not refs:
+            st.warnings.append(f"{part}: no designators in the BOM, so its side is not read from the CPL. Add them "
+                               "in a Designator column.")
         part_sides.update(placements[ref].side if ref in placements else side for ref, side in entries)
         info = db.get(code) if (db and code) else None
         if info and info.errors:
