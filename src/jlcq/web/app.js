@@ -101,7 +101,7 @@ const glossary={
  paper_between:"Interleaving sheets to protect finished board surfaces.",
  humidity_card:"Indicator card for checking moisture exposure in the package.",
  flying_probe:"Moving probes test connections on the unassembled board.",
- tier:"Economic or Standard assembly pricing. Automatic selection uses the finish, quantity and component restrictions.",
+ tier:"Economic or Standard assembly pricing. Automatic selection follows what JLC accepts in Economic: board, quantity, sides and parts.",
  confirm_placement:"Request a placement preview for approval before assembly.",
  edge_rails:"Extra strips along the board edges for assembly-line handling.",
  depanel:"JLC separates the boards and removes the rails before delivery.",
@@ -344,7 +344,9 @@ function render(data,update=false){
   const feature=saving.key==="finish"?display(saving.key,saving.current):label(saving.key)+" ("+display(saving.key,saving.current)+")";
   text=`<b>${esc(feature)} adds ${money(saving.delta)}</b> vs. ${esc(display(saving.key,alt.value))} for this order. Alternative total ${money(alt.total)}. <button id="why">Change ↗</button>`;
  }else text=`The largest charge is ${esc(categories().sort((a,b)=>b.amount-a.amount)[0]?.name.toLowerCase()||"unavailable")}. <button id="why">View fees ↗</button>`;
- $("insight").classList.toggle("alert",data.incomplete);
+ const refused=Object.values(data.refused||{});
+ if(refused.length)text=`<b>${esc(refused.join(" "))}</b> ${text}`;
+ $("insight").classList.toggle("alert",data.incomplete||refused.length>0);
  $("insight").innerHTML=`<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M10 0v20M0 10h20M3 3l14 14M3 17 17 3"/></svg><div>${text}</div>`;
  if($("why"))$("why").onclick=()=>saving?focusOption(saving.key):showView("fees");
  $("notes").innerHTML=data.warnings.length?`<details><summary>Assumptions and notes · ${data.warnings.length}</summary>${data.warnings.map(n=>`<p>${esc(n)}</p>`).join("")}</details>`:"";

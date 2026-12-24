@@ -19,6 +19,12 @@ class Line:
 class Quote:
     lines: list[Line] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    tier: str = ""       # assembly quotes: "economic" or "standard"
+    refused: dict[str, str] = field(default_factory=dict)    # the warnings about what JLC doesn't offer
+
+    def refuse(self, why: str, key: str = "") -> None:
+        self.refused[key or why] = why
+        self.warnings.append(why)
 
     def add(self, key: str, label: str, amount: float, note: str = "") -> None:
         if amount:
@@ -249,7 +255,7 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
                 q.warnings.append(f"unknown {group} '{value}' (known: {sorted(known)})")
             return
         if "layers" in o and spec.layers not in o["layers"]:
-            q.warnings.append(f"JLC doesn't offer {group} {value} on {spec.layers}-layer boards")
+            q.refuse(f"JLC doesn't offer {group} {value} on {spec.layers}-layer boards")
             return
         opts.append((f"opt.{group}", label, o))
 
@@ -287,7 +293,7 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
         if getattr(spec, name) and name in flags:
             o = flags[name]
             if "layers" in o and spec.layers not in o["layers"]:
-                q.warnings.append(f"JLC doesn't offer {name.replace('_', ' ')} on {spec.layers}-layer boards")
+                q.refuse(f"JLC doesn't offer {name.replace('_', ' ')} on {spec.layers}-layer boards")
                 continue
             opts.append((f"opt.{name}", name.replace("_", " ").capitalize(), o))
     if spec.layers >= 4 and 0.076 <= spec.min_trace_mm < 0.09 - 1e-9:
@@ -450,7 +456,8 @@ class PcbaSpec:
     board_area_cm2: float = 0.0     # one board; filled from the PCB spec
     panel_boards: int = 1           # boards per panel (JLC counts some fees per panel)
     array_area_cm2: float = 0.0     # one panel as JLC counts it; 0 = board_area_cm2 * panel_boards
-    pcb: PcbSpec = field(default_factory=PcbSpec)   # the board, for fixtures
+    pcb: PcbSpec = field(default_factory=PcbSpec)   # the board, for fixtures and the limits of Economic
+    standard_only: bool = False     # the BOM has a part that JLC places in Standard only
     depanel: bool = False           # "Depanel boards & edge rail before delivery"
     baking: bool = False            # "Bake Components" (moisture-sensitive parts, MSL 5 and up)
 
@@ -486,15 +493,42 @@ def _tiered_cost(tiers: list[dict], n: int) -> float:
     return n * tier_rate(tiers, n, "from", "step")
 
 
-def economic_eligible(s: PcbaSpec, p: dict) -> tuple[bool, str]:
-    e = p["pcba"]["economic"]
-    if s.sides not in e["sides"]:
-        return False, f"economic supports sides {e['sides']}"
-    if s.qty > e["max_qty"]:
-        return False, f"economic max qty {e['max_qty']} (panelize to go higher)"
+def _economic_boards(p: dict, layers: int, thickness: float, color: str) -> list[dict]:
+    return [r for r in p["pcba"]["economic"]["boards"] if r["layers"] == layers and abs(r["thickness"] - thickness) < 1e-6
+            and color.lower() in r["colors"]]
+
+
+def assumed_finish(pcb: dict, p: dict) -> str:
+    """For an assembled board whose files name no finish: lead-free HASL, or the one Economic takes this board with."""
+    rows = _economic_boards(p, pcb.get("layers", 2), pcb.get("thickness", 1.6), pcb.get("color", "green"))
+    taken = [f for r in rows for f in r["finishes"]]
+    return next((f for f in ("hasl_lead_free", "hasl_leaded", "enig") if f in taken), "hasl_lead_free")
+
+
+def economic_refusal(s: PcbaSpec, p: dict) -> str:
+    """Why JLC wouldn't assemble this order in Economic, "" when it would."""
+    e, pcb = p["pcba"]["economic"], s.pcb
+    if pcb.panel == "jlc":
+        return "a 'Panel by JLCPCB' (V-cut) panel needs Standard"
+    for name in e["not_with"]:
+        if getattr(pcb, name):
+            return f"{name.replace('_', ' ')} needs Standard"
+    if pcb.outer_copper_oz not in e["outer_copper_oz"]:
+        return f"{_num_key(pcb.outer_copper_oz)} oz copper needs Standard"
+    board = f"{pcb.layers}-layer {_num_key(pcb.thickness)} mm {pcb.color.lower()} {pcb.finish} boards"
+    rows = [r for r in _economic_boards(p, pcb.layers, pcb.thickness, pcb.color) if pcb.finish in r["finishes"]]
+    if not rows:
+        return f"{board} need Standard"
+    lo, hi = rows[0]["qty"]
+    if not lo <= max(s.units, 2) <= hi:     # neither tier takes a single board
+        return f"{board} are taken from {lo} to {hi} pieces, this order has {s.units}"
     if s.flex:
-        return False, "flex boards need standard"
-    return True, ""
+        return "flex boards need Standard"
+    if s.standard_only:
+        return "the BOM has Standard-only parts"
+    if s.sides not in e["sides"]:
+        return "parts on both sides need Standard"
+    return ""
 
 
 def _round_cents(x: float) -> float:
@@ -507,7 +541,7 @@ def _floor_cents(x: float) -> float:
 
 
 def _assembly_core(s: PcbaSpec, p: dict, tier: str) -> Quote:
-    q = Quote()
+    q = Quote(tier=tier)
     t = p["pcba"][tier]
     c = p["pcba"]["common"]
     double = s.sides == 2
@@ -568,7 +602,7 @@ def _assembly_core(s: PcbaSpec, p: dict, tier: str) -> Quote:
 
 
 def _add_services(q: Quote, s: PcbaSpec, p: dict) -> None:
-    """Paid extras."""
+    """Paid extras. JLC leaves them out when it compares Standard with Economic."""
     c = p["pcba"]["common"]
     if s.confirm_placement:
         q.add("confirm", "Confirm parts placement", c["confirm_placement"])
@@ -586,16 +620,18 @@ def _add_services(q: Quote, s: PcbaSpec, p: dict) -> None:
 
 
 def quote_pcba(s: PcbaSpec, p: dict) -> Quote:
-    ok, why = economic_eligible(s, p)
-    if s.tier == "economic" and not ok:
-        raise ValueError(f"economic assembly not available: {why}")
+    refused = economic_refusal(s, p)
     q = _assembly_core(s, p, s.tier)
-    if s.tier == "standard" and ok:
+    if s.units < 2:
+        q.warnings.append("JLC assembles at least 2 boards or panels")
+    if s.tier == "economic" and refused:
+        q.refuse(f"JLC doesn't offer Economic assembly for this order: {refused}. Set pcba.tier = \"standard\".", "tier")
+    if s.tier == "standard" and not refused and s.pcb.layers in p["pcba"]["standard"]["handling_layers"]:
         econ = _assembly_core(s, p, "economic").total
-        gap = q.total - econ
         need = p["pcba"]["standard"]["handling_min_gap"]
-        if need and gap < need:
-            q.add("handling", "Handling fee", need - gap, "std/econ minimum gap")
+        if q.total - econ < need:
+            q.add("handling", "Handling fee", round(need - (q.total - econ), 2),
+                  f"Economic would cost ${econ:.2f}; Standard is billed at least ${need:g} above it")
     _add_services(q, s, p)
     q.add("parts", "Components", _round_cents(s.parts_cost))   # JLC rounds the line to cents
     return q

@@ -342,9 +342,26 @@ per_extra_design = 4.06                  # [measured] "Panel" line: 4.06/8.12/12
 # smt-order page's price API (50x50 board; 100x 0603 resistors; a mixed BOM with an RP2040,
 # NE555, a 4-pin THT header and 0402 caps on the bottom), 2..2000 boards, singles and panels.
 [pcba.economic]
-max_qty = 1000                           # [measured] priced fine up to 500 boards
-sides = [1, 2]                           # [measured] both sides are offered now
-finishes = ["hasl_lead_free", "enig"]    # [measured] OSP / leaded HASL grey out Economic on the quote form
+# Larger orders are priced by the API (the older observations hold some) but not sold: the form
+# asks for Standard above 50 boards, or panels when panelized. [measured 2026-12-24]
+sides = [1]                              # "Both Sides" is greyed out [measured 2026-12-24]
+not_with = ["castellated", "gold_fingers", "edge_plating"]   # [official]; the form greys out the first two
+outer_copper_oz = [1]                    # [measured 2026-12-24]
+# The boards JLC builds in Economic. [official: jlcpcb.com/capabilities/pcb-assembly-capabilities,
+# read 2026-12-24; 30 combinations agree with the form or the price API]
+boards = [
+  { layers = 2, thickness = 0.8, colors = ["green"], finishes = ["hasl_leaded", "hasl_lead_free"], qty = [2, 30] },
+  { layers = 2, thickness = 1.0, colors = ["green", "black"], finishes = ["hasl_leaded", "hasl_lead_free"], qty = [2, 30] },
+  { layers = 2, thickness = 1.2, colors = ["green", "black"], finishes = ["hasl_leaded", "hasl_lead_free"], qty = [2, 30] },
+  { layers = 2, thickness = 1.6, colors = ["green"], finishes = ["hasl_leaded", "hasl_lead_free", "enig"], qty = [2, 50] },
+  { layers = 2, thickness = 1.6, colors = ["black"], finishes = ["hasl_leaded", "hasl_lead_free"], qty = [2, 50] },
+  { layers = 2, thickness = 1.6, colors = ["blue", "purple"], finishes = ["hasl_leaded", "hasl_lead_free"], qty = [5, 30] },
+  { layers = 2, thickness = 1.6, colors = ["red", "white"], finishes = ["hasl_leaded"], qty = [5, 30] },
+  { layers = 4, thickness = 1.0, colors = ["green"], finishes = ["hasl_leaded", "hasl_lead_free"], qty = [2, 30] },
+  { layers = 4, thickness = 1.2, colors = ["green"], finishes = ["hasl_leaded", "hasl_lead_free"], qty = [2, 50] },
+  { layers = 4, thickness = 1.6, colors = ["green"], finishes = ["hasl_leaded", "hasl_lead_free", "enig"], qty = [2, 50] },
+  { layers = 6, thickness = 1.6, colors = ["green"], finishes = ["enig"], qty = [2, 30] },
+]
 setup = 8.24                             # [measured] per order
 setup_double = 8.24                      # [measured] not doubled for two sides
 setup_per_extra_design = 8.24            # [official] same as setup
@@ -366,7 +383,6 @@ sides = [1, 2]
 setup = 25.75                            # [measured] per side
 setup_double = 51.5                      # [measured]
 setup_per_extra_design = 25.75           # [measured] "Panel" line, 2-design customer panel
-spread_warn_below = 20.0                 # warn about JLC's "Handing fee" when Standard is this close to Economic
 setup_per_extra_design_double = 51.5     # [guess]
 stencil = 8.27                           # [measured] per side
 stencil_double = 16.54                   # [measured]
@@ -384,7 +400,12 @@ smt_tiers = [                            # [measured] rate picked by order joint
 # "Single board assembly surcharge" (API: singleProcessMoney): setup + feeders + SMT joints are
 # topped up to this much per board, or per panel. [measured 2026-12-24] 12 orders of 100..1000 boards
 single_board_min = 0.48
-handling_min_gap = 0.0                   # [measured] help page says std - econ >= 14.93; not applied (std 500 boards is cheaper per joint)
+# "Handing fee" (API: spreadFee): Standard is topped up until it costs this much more than Economic
+# would, on orders JLC would also take in Economic. [measured 2026-12-24] The model's Economic price
+# also equals the one JLC states for 19 Standard orders of 2026-12-08. It is $22.17 too high for the
+# rp2040mc order of 2026-12-09 (50 extended parts), so that fee comes out wrong; cause unknown.
+handling_min_gap = 15.04
+handling_layers = [2, 4]                 # a 6-layer order had none
 fixtures = true
 fixture_max_thickness = 0.8              # [measured 2026-12-24] 0.4, 0.6, 0.8 mm boards; none at 1.0 and up
 fixture_when = "double_tht"              # [measured] thicker boards: double-sided orders with THT parts only

@@ -144,11 +144,14 @@ errors. A missing CPL entry or stock shortage produces a warning and the part
 remains in the estimate. Apply substitutions to the BOM before comparing orders.
 
 - The default quantity is five. If the files omit the finish, assembly quotes
-  assume lead-free HASL. Set e.g. `-s pcb.finish=enig` to change it.
+  assume lead-free HASL, or the finish that Economic takes the board with (HASL
+  with lead for red and white, ENIG for 6 layers). Set e.g. `-s pcb.finish=enig`
+  to change it.
 - With a BOM, automatic tier selection starts with Economic and switches to
-  Standard for known restrictions such as a Standard-only part. Use
-  `-s pcba.tier=standard` to match an explicit selection. If JLC adds two
-  5 mm edge rails, include `-s pcba.edge_rails=true`.
+  Standard where JLC doesn't take the order in Economic: the board (see
+  "Economic or Standard" below), more than 50 boards, parts on both sides or
+  a Standard-only part. Use `-s pcba.tier=standard` to match an explicit
+  selection. If JLC adds two 5 mm edge rails, include `-s pcba.edge_rails=true`.
 - For a detected customer panel the BOM and CPL are assumed to cover the
   full panel. Quantity counts panels. Set the actual array dimensions
   (e.g. `-s pcb.panel_x=2 -s pcb.panel_y=1`) for a per-board BOM instead.
@@ -167,8 +170,8 @@ does on orders nobody has measured:
 |---|---|---|---|
 | Bare PCB totals (quote page and its price API) | 277 | 277 | |
 | Every PCB form option, 1/2/4/6 layers (price API) | 1,279 | 1,279 | |
-| Assembly totals (Economic + Standard) | 118 | 118 | |
-| Assembly line items (fees, excluding the board) | 814 | 813 | half a cent |
+| Assembly totals (Economic + Standard) | 240 | 233 | 1-2¢, and $22.17 on one (below) |
+| Assembly line items (fees, excluding the board) | 1,757 | 1,748 | 1-2¢, and the handling fee of that order |
 | The board's price inside those assembly orders | 121 | 121 | |
 
 JLC changes its prices. A quote is compared with the rates of its day: `[[superseded]]` rows at the end of
@@ -230,8 +233,8 @@ double sided, with panels from 1x2 to 8x8:
 
 | | Economic | Standard |
 |---|---|---|
-| Setup | $8.24 per order (two sides too) | $25.75 per side |
-| Stencil | $1.55 per side | $8.27 per side |
+| Setup | $8.24 per order | $25.75 per side |
+| Stencil | $1.55 | $8.27 per side |
 | SMT joints | $0.0017 at any quantity | $0.0017, $0.0013 above 50,000 joints, $0.0012 above 100,000 |
 | Feeder fee | $3.09 per unique extended SMT part (preferred and THT free) | $1.55 per unique SMT part, any type |
 | Spare parts | extended parts only: JLC's per-part spares | every part: JLC's per-part spares, or 0.2% on big orders |
@@ -239,6 +242,13 @@ double sided, with panels from 1x2 to 8x8:
 | Fixtures | none | boards of 0.8 mm and thinner, and double-sided boards with THT parts: $8.2705 x 2/3/5/10/15/20 (by quantity of boards or panels) |
 | Minimum | none | setup, feeders and SMT joints together at least $0.48 per board or panel ("Single board assembly surcharge") |
 | Nitrogen reflow | always on: $0.8279 + $0.01654 per board or panel | off unless `pcba.nitrogen = true`: $99.25 + $0.0331 per board or panel and side |
+| "Handing fee" | none | if JLC would also take the order in Economic: what is missing to $15.04 above the Economic price |
+
+**Economic or Standard.** JLC takes an order in Economic with up to 50 boards, parts on one side, 1 oz
+copper, and the thickness, colour and finish listed in `pcba.economic.boards` in `params.toml`
+(JLC's capability table, checked against the form and the handing fee). Castellated holes, gold
+fingers, edge plating, 1-layer boards and "Panel by JLCPCB" need Standard. Unless `pcba.tier` is set, `jlcq`
+picks the tier by these rules and says why. If you ask for Economic where JLC refuses it, it prices the order and warns.
 
 Both tiers:
 - **Through-hole parts:** $3.61 hand-soldering labor, plus $0.0165 per THT joint, including the spare part's joints (1 spare per THT line).
@@ -258,7 +268,6 @@ Both tiers:
 - **Standard-only parts:** some parts (the E73 nRF52840 module, 0201s) can't go on Economic. `jlcq` warns.
   When JLC switches such a board to Standard it may add two 5 mm rails on the long edges
   (`pcba.edge_rails = true`).
-- **Finish:** Economic is only offered with lead-free HASL or ENIG; `jlcq quote` warns otherwise.
 - **Not measured yet** (kept at help-page `[official]` values): X-ray above 10 parts, pre-reflow (pin-in-paste) joints, flex boards, more than one design on Economic (`setup_per_extra_design`).
 
 A real project: the two boards of a split keyboard (`observations/pcba-skulpt-2026-12-08.toml`) match
@@ -268,7 +277,7 @@ pin count for (`[pcba.joints]`, below).
 
 Four open-source boards from GitHub (`observations/pcba-ext-2026-12-09.toml`: a 4-layer FOC motor
 driver with THT on the bottom, a 4-layer RP2040 motor controller, the double-sided Sweep keyboard,
-and OpenFlops on Economic) match JLC to the cent on every line once the BOM holds only the parts
+and OpenFlops on Economic) match JLC to the cent on every line but one fee once the BOM holds only the parts
 JLC actually placed. What they taught the model:
 
 - A side with only THT parts gets no stencil (one stencil, double setup).
@@ -277,9 +286,9 @@ JLC actually placed. What they taught the model:
 - Pad counts: exposed pads count (`SOP-8-EP` = 9), FFC/FPC connectors add two mounting tabs, and
   numbers inside package names (`TO-220`, `CASE-A-3216`, `SOT-353`) are no longer read as pins.
 - 4-layer lead-free HASL uses the production formula even at 5 boards ($5.20, not $1.30).
-- Still unknown: on the RP2040 board JLC added a $12.58 "Handing fee" (API `spreadFee`). It
-  appeared when the Standard price was only $2.46 above what Economic would cost; jlcq warns
-  when a Standard quote comes close to Economic, but doesn't add the fee.
+- On the RP2040 board JLC added a $12.58 "Handing fee" (API `spreadFee`), because the Standard price was
+  only $2.46 above what Economic would cost; the two add up to $15.04. This is the one recorded order
+  where `jlcq` gets the fee wrong ($34.75): its Economic price comes out $22.17 above JLC's.
 - JLC sometimes swaps a BOM part for an equivalent it stocks (two on the RP2040 board).
 - Pads counted from the gerbers (`gerbers = ...`, below) match JLC's count on 162 of 164 part
   types across these boards, with no hand-set counts. The two exceptions are JLC's own: an MT60

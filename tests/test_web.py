@@ -34,8 +34,10 @@ def test_manual_cost_and_price_breaks(ws):
 def test_full_order_impact_includes_tier_changes(ws):
     data = order(ws)
     current = ws.quote(data)
+    thickness = {r["value"]: r for r in ws.alternatives(dict(data, key="thickness"))}
+    assert (thickness[1.6]["tier"], thickness[0.8]["tier"]) == ("economic", "standard")
     variants = {r["value"]: r for r in ws.alternatives(dict(data, key="finish"))}
-    assert variants["hasl_leaded"]["tier"] == "standard"
+    assert variants["hasl_leaded"]["tier"] == "economic"
     assert variants["enig"]["total"] == current["total"]
     assert current["impact"]["finish"] == round(current["total"] - variants["hasl_leaded"]["total"], 2)
 
