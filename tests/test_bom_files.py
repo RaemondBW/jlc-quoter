@@ -1,7 +1,11 @@
 """BOM and placement files as CAD tools write them."""
+import json
+import time
+
 import pytest
 
 from jlcq import bom, params
+from jlcq.parts import PartDB
 from jlcq.placements import Placement, read_cpl
 
 
@@ -20,6 +24,16 @@ def analyze(tmp_path, p):
             (tmp_path / "cpl.csv").write_text(cpl)
         return bom.analyze(f, boards, p, db, tmp_path / "cpl.csv" if cpl else None, **kw)
     return run
+
+
+@pytest.fixture
+def db(tmp_path):
+    """db({code: fields}, **PartDB options) with a cache file"""
+    def make(data, **kw):
+        f = tmp_path / "parts.json"
+        f.write_text(json.dumps({c: dict(dict(lcsc=c, fetched_at=time.time()), **r) for c, r in data.items()}))
+        return PartDB(f, **kw)
+    return make
 
 
 # --- file formats ---
@@ -89,3 +103,62 @@ def test_altium_cpl(tmp_path):
     f.write_text(text.format("mm", "12,7", "1"))
     with pytest.raises(ValueError, match="R1: can't read X position '12,7'"):
         read_cpl(f)
+
+
+# --- column values ---
+
+def test_type_and_mount_words(analyze):
+    st = analyze("part,qty,type,joints,mount\nA,1,extended,4,SMD\nB,1,Extended Part,4,smt\nC,1,Basic,4,Surface-Mount\n"
+                 "D,1,Preferred Extended,4,\nE,1,Extended,3,Through hole\n")
+    assert (st.unique_basic, st.unique_extended, st.unique_preferred) == (1, 2, 1)
+    assert (st.smt_joints, st.tht_joints) == (16, 3) and not any("ignored" in w for w in st.warnings)
+
+
+def test_unrelated_type_column_uses_part_data(analyze, db):
+    parts_ = {"C1": dict(type="extended", package="0402", jlc_price=.1), "C2": dict(type="basic", package="0402", jlc_price=.1)}
+    st = analyze("part,qty,type,mount\nC1,1,Resistor,yes\nC2,1,Resistor,\n", db=db(parts_, offline=True))
+    assert (st.unique_basic, st.unique_extended) == (1, 1)
+    assert st.warnings == ["BOM column type: ignored Resistor, using part data. Values are basic, extended or preferred.",
+                           "BOM column mount: ignored yes, using part data. Values are smt or tht."]
+    st = analyze("part,qty,type\n" + "".join(f"P{i},1,kind{i}\n" for i in range(5)))
+    assert "ignored kind0, kind1, kind2, ..., using part data" in st.warnings[0]
+
+
+@pytest.mark.parametrize("top, bottom", [("Top", "B"), ("T", "Bottom"), ("TopLayer", "BottomLayer"), ("F.Cu", "B.Cu"), ("", "back")])
+def test_side_words(analyze, top, bottom):
+    assert analyze(f"part,qty,side\nX,1,{top}\nY,1,{bottom}\n").sides == 2
+
+
+@pytest.mark.parametrize("value, placed, warned", [
+    ("1", False, False), ("Y", False, False), ("DNF", False, False), ("Do not populate", False, False),
+    ("", True, False), ("0", True, False), ("No", True, False), ("spare", True, True)])
+def test_dnp_words(analyze, value, placed, warned):
+    st = analyze(f"part,qty,type,dnp\nX,1,basic,{value}\nY,1,basic,\n")
+    assert [l.part for l in st.lines] == ["X", "Y"][not placed:]
+    assert any("X: DNP value 'spare' not understood" in w for w in st.warnings) == warned
+
+
+def test_feeder_per_comment_and_footprint(analyze):
+    head = "Comment,Designator,Footprint,type\n"
+    assert analyze(head + "100nF,C1,0402,extended\n100nF,C2,0805,extended\n").unique_extended == 2
+    assert analyze(head + "100nF,C1,0402,extended\n100nF,C2,0402,extended\n").unique_extended == 1
+
+
+def test_price_breaks_in_any_order(analyze):
+    for spec in ("100:0.4;1:0.5", "1:0.5;100:0.4;", "1:$0.5;100:$0.4"):
+        st = analyze(f"part,qty,unit_price\nX,20,{spec}\nY,1,{spec}\n")
+        assert [l.unit for l in st.lines] == [.4, .5]
+
+
+@pytest.mark.parametrize("columns, values, message", [
+    ("quantity", "two", "X: invalid quantity two"), ("qty,joints", "1,a", "X: invalid joints 'a'"),
+    ("qty,moq", "1,b", "X: invalid moq 'b'"), ("qty,unit_price", '1,"0,5"', "X: invalid unit_price '0,5'")])
+def test_unreadable_number_is_named(analyze, columns, values, message):
+    with pytest.raises(ValueError, match=message):
+        analyze(f"part,{columns}\nX,{values}\n")
+
+
+def test_joints_override_names(analyze):
+    st = analyze("part,qty\nc1,1\n", joints_override={"c1": 43, "C99": 9})
+    assert (st.lines[0].joints, st.lines[0].joints_from) == (43, "job")
+    assert any("[pcba.joints] ignored C99" in w for w in st.warnings)

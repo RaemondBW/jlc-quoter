@@ -138,10 +138,10 @@ can query part numbers for prices and assembly data. Design files stay local.
 partial total and suppress incomplete price-break rows.
 
 Use a BOM of the parts you want assembled. Repeated part codes share price breaks,
-purchase minimums and spares. A `DNP` column with `1`, `yes`, `true`, `x` or `DNP`
-excludes the whole row. Duplicate BOM designators and inconsistent quantities are
-errors, and so is a BOM designator that the CPL has twice. A missing CPL entry or
-stock shortage produces a warning and the part
+purchase minimums and spares. A `DNP` column with `1`, `yes`, `y`, `true`,
+`x`, `DNP`, `DNF`, `DNI` or `Do not ...` excludes the whole row. Any other text gives a
+warning and the part is placed. Duplicate BOM designators and inconsistent quantities are
+errors, and so is a BOM designator that the CPL has twice. A missing CPL entry or stock shortage produces a warning and the part
 remains in the estimate. Apply substitutions to the BOM before comparing orders.
 
 - The default quantity is five. If the files omit the finish, assembly quotes

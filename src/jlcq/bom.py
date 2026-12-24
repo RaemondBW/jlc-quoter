@@ -16,6 +16,7 @@ listed in placements.read_rows):
      moq         minimum purchase quantity
      extra       fixed extra pieces bought (overrides the attrition rule)
      xray        1 if the part needs X-ray (default: JLC's own X-ray flag, Standard only)
+     dnp         1 leaves the row out
 
 Any blank column is filled from LCSC/JLC data when the part is an LCSC number
 (see parts.py). Explicit BOM values always win.
@@ -35,6 +36,9 @@ LCSC_COLS = ("lcsc", "lcsc part #", "lcsc part", "lcsc part number", "jlcpcb par
              "supplier part", "part")
 REF_COLS = ("designator", "designators", "reference", "references", "reference(s)", "ref", "refs")
 QTY_COLS = ("qty", "quantity")
+YES = ("1", "yes", "y", "true", "x")
+MOUNTS = {"smt": "smt", "smd": "smt", "surface mount": "smt", "tht": "tht", "th": "tht", "through hole": "tht",
+          "thru hole": "tht", "plugin": "tht"}
 
 
 @dataclass
@@ -77,15 +81,23 @@ class BomStats:
 
 
 def unit_price(spec: str, n: int) -> float:
-    spec = (spec or "0").strip()
+    spec = (spec or "0").replace("$", "").strip()
     if ":" not in spec:
         return float(spec)
-    breaks = [(int(q), float(p)) for q, p in (c.split(":") for c in spec.split(";"))]
+    breaks = sorted((int(q), float(p)) for q, p in (c.split(":") for c in spec.split(";") if c.strip()))
     price = breaks[0][1]
     for q, p in breaks:
         if n >= q:
             price = p
     return price
+
+
+def _value(part: str, r: dict, column: str, convert=lambda s: int(float(s))):
+    """A number from the BOM, or an error that names its part and column."""
+    try:
+        return convert(r[column])
+    except (ValueError, OverflowError):
+        raise ValueError(f"{part}: invalid {column} {r[column]!r}") from None
 
 
 def _first(r: dict, columns) -> str:
@@ -94,6 +106,16 @@ def _first(r: dict, columns) -> str:
 
 def _code(s: str) -> str:
     return s.upper() if re.fullmatch(r"[cC]\d+", s) else s
+
+
+def _library_type(s: str) -> str:
+    """'Extended Part' -> 'extended'; '' for text that is no JLC library type."""
+    m = re.match(r"(basic|base$)|(extended|expand)|(preferred)", s.lower())
+    return ("basic", "extended", "preferred")[m.lastindex - 1] if m else ""
+
+
+def _mount(s: str) -> str:
+    return MOUNTS.get(re.sub(r"[\s_-]+", " ", s.lower()), "")
 
 
 def _designators(s: str) -> list[str]:
@@ -111,22 +133,37 @@ def read_bom(raw: bytes) -> list[dict[str, str]]:
     return read_rows(raw, {*LCSC_COLS, *REF_COLS, *QTY_COLS}, "BOM")
 
 
-def _group_rows(rows):
+def _group_rows(rows, warnings=None):
     """Pool purchases across designators before applying loss, minimums and breaks."""
     groups = {}
     seen = set()
+    warnings = [] if warnings is None else warnings
+    unknown = {}
     for i, r in enumerate(rows):
-        if r.get("dnp", "").lower() in ("1", "true", "yes", "dnp", "x"):
+        r = dict(r)
+        dnp = r.get("dnp", "").lower()
+        if dnp in (*YES, "dnp", "dnf", "dni") or dnp.startswith("do not"):
             continue
         code = _code(_first(r, LCSC_COLS))
         part = code or r.get("comment") or r.get("value") or f"row{i + 1}"
+        if dnp not in ("", "0", "no", "n", "false"):
+            warnings.append(f"{part}: DNP value '{r['dnp']}' not understood, so the part is placed. Use yes or no.")
+        for column, convert in (("type", _library_type), ("mount", _mount)):
+            if text := r.get(column):
+                r[column] = convert(text)
+                if not r[column]:
+                    unknown.setdefault(column, {})[text] = True
         refs = _designators(_first(r, REF_COLS))
-        raw = _first(r, QTY_COLS) or str(len(refs))
-        if not float(raw).is_integer() or float(raw) < 0:
+        raw = _first(r, QTY_COLS)
+        try:
+            qty = float(raw or len(refs))
+        except ValueError:
+            qty = -1
+        if qty < 0 or not qty.is_integer():
             raise ValueError(f"{part}: invalid quantity {raw}")
-        qty = int(float(raw))
+        qty = int(qty)
         if not qty:
-            if not refs and not (r.get("qty") or r.get("quantity")):
+            if not refs and not raw:
                 raise ValueError(f"{part}: missing qty or designators")
             continue
         if refs and len(refs) != qty:
@@ -150,6 +187,10 @@ def _group_rows(rows):
         if not refs:
             sides.add(side)
         first["_qty"] = first.get("_qty", 0) + qty
+    for column, texts in unknown.items():
+        use = "basic, extended or preferred" if column == "type" else "smt or tht"
+        shown = [*texts][:3] + ["..."] * (len(texts) > 3)
+        warnings.append(f"BOM column {column}: ignored {', '.join(shown)}, using part data. Values are {use}.")
     if not groups:
         raise ValueError("BOM has no populated parts")
     return groups.values()
@@ -194,13 +235,17 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
         st.warnings.append("No matching Gerber pad labels or isolated CPL patterns. Check CPL origin and units.")
     if not cpl and gerbers:
         st.warnings.append("No CPL supplied. Using BOM sides or assuming top.")
-    seen: set[str] = set()
+    seen: set = set()
     sides: set[str] = set()
     smt_sides: set[str] = set()
     rows = read_bom(Path(path).read_bytes())
     if not rows:
         raise ValueError("empty BOM")
-    for code, part, r, entries, part_sides in _group_rows(rows):
+    groups = _group_rows(rows, st.warnings)
+    joints_override = {_code(k): v for k, v in (joints_override or {}).items()}
+    if unused := joints_override.keys() - {part for _, part, *_ in groups}:
+        st.warnings.append(f"[pcba.joints] ignored {', '.join(sorted(unused))}: not a part placed from the BOM")
+    for code, part, r, entries, part_sides in groups:
         qty = r["_qty"]
         refs = [ref for ref, _ in entries]
         for ref in refs:
@@ -229,8 +274,8 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
         measured = pcfg.get("billed_joints", {}).get(code)
         placed = None
         if r.get("joints"):
-            joints, origin = int(float(r["joints"])), "BOM"
-        elif joints_override and part in joints_override:
+            joints, origin = _value(part, r, "joints"), "BOM"
+        elif part in joints_override:
             joints, origin = int(joints_override[part]), "job"
         elif measured is not None:
             joints, origin = int(measured), "JLC"
@@ -249,7 +294,7 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
             st.warnings.append(f"{part}: guessed {joints} joints from package '{package}'")
         if placed is None:
             placed = qty * joints
-        mount = (r.get("mount") or ("tht" if info and info.tht else "smt")).lower()
+        mount = r.get("mount") or ("tht" if info and info.tht else "smt")
 
         sides |= part_sides
         if mount != "tht":
@@ -259,15 +304,16 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
         else:
             st.smt_joints += placed
         xray = r.get("xray", "").lower()
-        if xray in ("1", "true", "yes") or (not xray and info and info.xray and tier == "standard"):
+        if xray in YES or (not xray and info and info.xray and tier == "standard"):
             st.xray_components += qty
         if info and info.std_only:
             st.standard_only = True
         if info and info.std_only and tier == "economic":
             st.warnings.append(f"{part}: JLC lists it as Standard-assembly only; Economic won't place it "
                                f"(use pcba.tier=standard)")
-        if part not in seen and mount == "smt":
-            seen.add(part)
+        unique = code or (part, r.get("footprint"))     # 100nF 0402 and 100nF 0805 are two parts
+        if unique not in seen and mount == "smt":
+            seen.add(unique)
             if kind == "extended":
                 st.unique_extended += 1
             elif kind == "preferred":
@@ -278,7 +324,7 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
         need = qty * boards
         least = 1
         if r.get("extra"):
-            extra = int(float(r["extra"]))
+            extra = _value(part, r, "extra")
         else:
             rule = _attrition_rule(att, tier, kind, mount, package)
             if "basic_pct" in att:
@@ -292,7 +338,7 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
                     least = info.jlc_least or 1
                 else:
                     extra = max(rule["min_extra"], math.ceil(round(need * rule["pct"], 6)))
-        moq = int(float(r["moq"])) if r.get("moq") else (info.moq if info and pcfg.get("apply_lcsc_moq") else 1)
+        moq = _value(part, r, "moq") if r.get("moq") else (info.moq if info and pcfg.get("apply_lcsc_moq") else 1)
         buy = max(need + extra, moq, least)
         if info and info.jlc_detail and info.jlc_stock is not None and info.jlc_stock < buy:
             st.warnings.append(f"{part}: JLC stock {info.jlc_stock} < {buy} needed including spares "
@@ -303,7 +349,7 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
             st.extra_smt_joints += (buy - need) * joints
 
         if r.get("unit_price"):
-            unit, frm = unit_price(r["unit_price"], buy), "bom"
+            unit, frm = _value(part, r, "unit_price", lambda s: unit_price(s, buy)), "bom"
         elif info and info.price(buy, source) is not None:
             unit = info.price(buy, source)
             frm = "jlc" if (source == "jlc" and info.jlc_price is not None) or not info.ladder else "lcsc"
