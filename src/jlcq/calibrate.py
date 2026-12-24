@@ -143,5 +143,5 @@ def fit(obs: list[Obs], p: dict, paths: list[str], restarts: int = 3) -> tuple[d
         step = [max(abs(v) * 0.25, 0.5) for v in best_x]
         best_x, best = nelder_mead(f, best_x, step)
     f(best_x)
-    values = {k: round(abs(v), 6) for k, v in zip(paths, best_x)}
+    values = {k: float(f"{abs(v):.8g}") for k, v in zip(paths, best_x)}
     return work, values, before, best
