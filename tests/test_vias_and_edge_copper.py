@@ -102,3 +102,15 @@ def test_gold_fingers_of_a_design(tmp_path):
     pads = [f'(pad "{i}" connect rect (at {2.54 * i} 0) (size 1.5 5) (layers "F.Cu" "F.Mask"))' for i in range(8)]
     rep = kicad(tmp_path, *edge, f'(footprint "J" (layer "F.Cu") (at 10 37.4) {" ".join(pads)})')
     assert rep.fields.get("gold_fingers")
+
+
+# ---- small plated holes in footprints
+
+@pytest.mark.parametrize("hole, ring, tier", [(0.2, 0.5, "0.2"), (0.25, 0.3, "0.2"), (0.3, 0.6, "0.3")])
+def test_small_pad_holes_set_the_via_tier(board, tmp_path, hole, ring, tier):
+    pad = f'(pad "1" thru_hole circle (at 0 0) (size {ring} {ring}) (drill {hole}) (layers "*.Cu" "*.Mask"))'
+    assert kicad(tmp_path, f'(footprint "U" (layer "F.Cu") (at 30 20) {pad})').fields["min_via"] == tier
+    cu = gerber(flash([(30, 20)]), f"C,{ring}")
+    with_x2 = excellon([("; #@! TA.AperFunction,Plated,PTH,ComponentDrill\n", hole, [(30, 20)])])
+    for drl in with_x2, excellon([("", hole, [(30, 20)])]):
+        assert board(gtl=cu, gbl=cu, drl=drl).fields["min_via"] == tier

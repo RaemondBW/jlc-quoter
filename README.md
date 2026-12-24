@@ -191,7 +191,7 @@ Checked against real JLC quotes captured on 2026-12-08..11 (`observations/`):
   | `finish` | hasl_leaded, hasl_lead_free, enig, osp | |
   | `outer_copper_oz`, `inner_copper_oz` | 1, 2, 2.5, 3.5, 4.5; 0.5, 1, 2 | 2.5+ oz on 2L only |
   | `via_covering` | tented, untented, plugged, epoxy_filled, copper_paste_filled | plugged is free on 4L, epoxy free on 6L; filled vias add the via-plating line like the form does |
-  | `min_via` | 0.3, 0.25, 0.2, 0.15, 0.1 (hole mm) | defaults to the tier `min_hole_mm` needs |
+  | `min_via` | 0.3, 0.25, 0.2, 0.15, 0.1 (hole mm) | defaults to the tier `min_hole_mm` needs; detection counts vias and small plated holes in footprints (thermal vias) |
   | `material`, `brand` | tg135, tg140, tg150, tg155, tg170; any, kb, shengyi, nanya | |
   | `via_plating` | default, conductive_adhesive, horizontal | |
   | `impedance`, `impedance_tolerance`, `impedance_report` | false; 20, 10 (%) | ±10% and the report: 4L+ |

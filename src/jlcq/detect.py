@@ -653,12 +653,14 @@ def _common(rep: Report, src: str, out: Outline, *, pads, vias, widths, layers) 
     through = [v for v in vias if v["kind"] == "through"]
     hdi = [v for v in vias if v["kind"] in ("blind", "buried", "micro")]
     if vias:
-        mh = min(v["drill"] for v in vias)
-        md = min(v["size"] for v in vias)
-        rep.facts.update(vias=len(vias), min_via_hole=mh, min_via_dia=md)
-        tier = _via_tier(min(v["drill"] for v in through) if through else mh,
-                         min(v["size"] for v in through) if through else md, layers)
-        rep.set("min_via", tier, src, f"{len(vias)} vias, smallest hole {mh:g} mm, smallest pad {md:g} mm")
+        rep.facts.update(vias=len(vias), min_via_hole=min(v["drill"] for v in vias), min_via_dia=min(v["size"] for v in vias))
+    # small plated holes in footprints count too (thermal vias of a QFN)
+    small = [(p["drill"], min(p["w"], p["h"])) for p in pads if p["type"] == "thru_hole" and 0 < p["drill"] < 0.295]
+    plated = [(v["drill"], v["size"]) for v in through or vias] + small
+    if plated:
+        mh, md = min(d for d, _ in plated), min(s for _, s in plated)
+        rep.set("min_via", _via_tier(mh, md, layers), src, f"{len(vias)} vias" + (f" and {len(small)} small pad holes" if small else "")
+                + f", smallest hole {mh:g} mm, smallest pad {md:g} mm")
     if hdi:
         kinds = sorted({v["kind"] for v in hdi})
         rep.set("base_material", "hdi", src, f"{len(hdi)} {'/'.join(kinds)} vias", force=True)
@@ -924,8 +926,10 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
         elif h.plated:
             cast = "castel" in h.func.lower()
             pf = "pressfit" in h.func.lower().replace("-", "")
-            pads.append(dict(ref="", num="", type="thru_hole", shape="circle", x=h.x, y=h.y, rot=0, w=h.d + 0.3,
-                             h=h.d + 0.3, drill=h.d, layers=["*.Cu"],
+            ring = ring_at(h)
+            w = min(ring.w, ring.h) if ring is not None else h.d + 0.3
+            pads.append(dict(ref="", num="", type="thru_hole", shape="circle", x=h.x, y=h.y, rot=0, w=w, h=w,
+                             drill=h.d, layers=["*.Cu"],
                              props=(["pad_prop_castellated"] if cast else []) + (["pad_prop_pressfit"] if pf else []),
                              post=[], post_angle=[]))
         else:
