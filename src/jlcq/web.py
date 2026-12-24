@@ -130,6 +130,8 @@ class Workspace:
             else:
                 spec = PcbSpec.from_dict(pcb)
                 assembly["parts_cost"] *= spec.qty * spec.boards_per_panel
+            if not assembly.get("edge_rails"):
+                assembly.pop("edge_rails", None)       # off isn't "the board has rails": keep the reminder
         job = {"pcb": pcb, "pcba": assembly if enabled else {}}
         spec, pq, aq, stats = _job_quotes(job, self.root, self.params, None, self.db, cache=self.cache)
         count = spec.qty * spec.boards_per_panel

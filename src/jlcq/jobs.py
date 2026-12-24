@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from pathlib import Path
 
 from . import bom as B
@@ -71,6 +72,23 @@ def _detected_pcb(pcb_d: dict, a_d: dict, job_dir: Path, p: dict, cache) -> tupl
     return {**filled, **pcb_d}, notes
 
 
+def _add_rails(pcb: PcbSpec, notes: list[str]) -> PcbSpec:
+    """"Edge Rails/Fiducials: Added by JLCPCB", as the script of JLC's form (2026-12-24) sizes the board."""
+    if pcb.panel == "jlc":
+        if pcb.rails == "none":
+            return replace(pcb, rails="y" if pcb.array_w_mm >= pcb.array_h_mm else "x")
+        notes.append(f"edge_rails ignored: the panel already has rails ({pcb.rails})")
+        return pcb
+    w, h = pcb.width_mm, pcb.height_mm
+    if min(w, h) < 70:       # both sides are brought to 70 mm, by at least 5 mm at each edge
+        w, h = (d if d >= 70 else d + 2 * max(5, math.ceil((70 - d) / 2)) for d in (w, h))
+    elif h <= w:
+        h += 10
+    else:
+        w += 10
+    return replace(pcb, width_mm=round(w, 4), height_mm=round(h, 4))
+
+
 def _job_quotes(job: dict, job_dir: Path, p: dict, qty: int | None, db: PartDB | None = None, *, cache=None):
     # Cache only for one invocation, so edited production files take effect on the next quote.
     if cache is None:
@@ -90,12 +108,7 @@ def _job_quotes(job: dict, job_dir: Path, p: dict, qty: int | None, db: PartDB |
     if a_d:
         pcb_d.setdefault("flying_probe", True)    # the assembly flow orders the board e-tested
         pcb_d.setdefault("auto_confirm_file", False)
-    if a_d.pop("edge_rails", False):
-        # Standard assembly: JLC adds two 5 mm rails along the long edges of a single board when
-        # parts sit near the edge ("board size would be modified ... adding two 5mm edge rails")
-        base = PcbSpec.from_dict(pcb_d)
-        w, h = base.width_mm, base.height_mm
-        pcb_d["size"] = f"{w}x{h + 10}" if h <= w else f"{w + 10}x{h}"
+    edge_rails = a_d.pop("edge_rails", None)
     per_panel = PcbSpec.from_dict({**pcb_d, "qty": 1}).boards_per_panel
     if per_panel < 1 or pcb_d.get("qty", 1) <= 0 or a_d.get("qty", 1) <= 0:
         raise ValueError("order and panel quantities must be positive")
@@ -156,7 +169,16 @@ def _job_quotes(job: dict, job_dir: Path, p: dict, qty: int | None, db: PartDB |
         if auto:
             detect_notes.append(f"Assumed {a_d['tier']} assembly{f' ({refused})' if refused else ''}. "
                                 "Set pcba.tier to override.")
-        aq = quote_pcba(PcbaSpec.from_dict(pcba_defaults_from_pcb(a_d, pcb)), p)
+        if edge_rails and a_d["tier"] == "standard":
+            pcb = _add_rails(pcb, detect_notes)
+        elif edge_rails:
+            detect_notes.append("edge_rails ignored: Economic assembly needs none")
+        spec = PcbaSpec.from_dict(pcba_defaults_from_pcb(a_d, pcb))
+        aq = quote_pcba(spec, p)
+        bare = pcb.panel == "none" or (pcb.panel == "jlc" and pcb.rails == "none")
+        if spec.tier == "standard" and bare and edge_rails is None:
+            aq.warnings.append("Standard assembly needs edge rails and fiducials. If the board has none, JLC adds them "
+                               "and bills the larger board: set pcba.edge_rails = true (false hides this note).")
     pq = quote_pcb(pcb, p)
     pq.warnings[:0] = detect_notes
     return pcb, pq, aq, stats

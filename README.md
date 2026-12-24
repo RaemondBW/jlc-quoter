@@ -151,7 +151,7 @@ remains in the estimate. Apply substitutions to the BOM before comparing orders.
   Standard where JLC doesn't take the order in Economic: the board (see
   "Economic or Standard" below), more than 50 boards, parts on both sides or
   a Standard-only part. Use `-s pcba.tier=standard` to match an explicit
-  selection. If JLC adds two 5 mm edge rails, include `-s pcba.edge_rails=true`.
+  selection. If JLC has to add edge rails, include `-s pcba.edge_rails=true`.
 - For a detected customer panel the BOM and CPL are assumed to cover the
   full panel. Quantity counts panels. Set the actual array dimensions
   (e.g. `-s pcb.panel_x=2 -s pcb.panel_y=1`) for a per-board BOM instead.
@@ -266,8 +266,10 @@ Both tiers:
   greyed out); `jlcq` warns. (The price API still prices Economic panels, which is where the economic
   panel observations come from.)
 - **Standard-only parts:** some parts (the E73 nRF52840 module, 0201s) can't go on Economic. `jlcq` warns.
-  When JLC switches such a board to Standard it may add two 5 mm rails on the long edges
-  (`pcba.edge_rails = true`).
+- **Edge rails** (`pcba.edge_rails = true`): Standard needs rails and fiducials. When JLC adds them, it
+  bills the larger board: a board with a side under 70 mm grows to at least 70 mm there, by 5 mm or more
+  at each edge; on a larger board the shorter side grows by 10 mm. Economic needs none. `jlcq` reminds you as long as a job
+  doesn't say `true` or `false`.
 - **Not measured yet** (kept at help-page `[official]` values): X-ray above 10 parts, pre-reflow (pin-in-paste) joints, flex boards, more than one design on Economic (`setup_per_extra_design`).
 
 A real project: the two boards of a split keyboard (`observations/pcba-skulpt-2026-12-08.toml`) match

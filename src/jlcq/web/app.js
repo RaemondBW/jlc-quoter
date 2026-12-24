@@ -103,7 +103,7 @@ const glossary={
  flying_probe:"Moving probes test connections on the unassembled board.",
  tier:"Economic or Standard assembly pricing. Automatic selection follows what JLC accepts in Economic: board, quantity, sides and parts.",
  confirm_placement:"Request a placement preview for approval before assembly.",
- edge_rails:"Extra strips along the board edges for assembly-line handling.",
+ edge_rails:"Rails and fiducials added by JLC. Standard needs them, and the larger board is billed.",
  depanel:"JLC separates the boards and removes the rails before delivery.",
  baking:"Drying of moisture-sensitive parts before soldering.",
  per_board:"How many copies of this component are fitted to each board or quoted panel.",
