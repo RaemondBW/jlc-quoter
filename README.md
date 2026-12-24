@@ -223,7 +223,7 @@ double sided, with panels from 1x2 to 8x8:
 | Stencil | $1.55 per side | $8.27 per side |
 | SMT joints | $0.0017 at any quantity | $0.0017, $0.0013 above 50,000 joints, $0.0012 above 100,000 |
 | Feeder fee | $3.09 per unique extended SMT part (preferred and THT free) | $1.55 per unique SMT part, any type |
-| Spare parts | extended parts only: JLC's per-part spares | every part: JLC's per-part spares, or 0.2% on big orders |
+| Spare parts | extended parts only: JLC's per-part spares | every part: JLC's per-part spares; basic parts on big orders 0.2% (0402: 0.175% above 10,000 pieces) if that is more |
 | Packaging | none | $0.50 + $0.00003 per cm² of board (or whole panel, rails included), rounded down |
 | Fixtures | none | double-sided only: $8.2705 x 2/3/5/10/15/20 (by board qty) |
 

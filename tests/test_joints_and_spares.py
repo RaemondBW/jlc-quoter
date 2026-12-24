@@ -1,7 +1,35 @@
-"""Joint counts from package names."""
+"""Joint counts from package names, and spare parts."""
+import json
+import time
+
 import pytest
 
-from jlcq.parts import guess_joints
+from jlcq import bom, params
+from jlcq.parts import PartDB, guess_joints
+
+
+@pytest.fixture(scope="module")
+def p():
+    return params.plain(params.load())
+
+
+@pytest.fixture
+def analyze(tmp_path, p):
+    """analyze(BOM text, boards, part data, **options)"""
+    def run(text, boards=5, db=None, **kw):
+        (tmp_path / "bom.csv").write_text(text)
+        return bom.analyze(tmp_path / "bom.csv", boards, p, db, **kw)
+    return run
+
+
+@pytest.fixture
+def db(tmp_path):
+    """db({code: fields}, **PartDB options) with a cache file"""
+    def make(data, **kw):
+        f = tmp_path / "parts.json"
+        f.write_text(json.dumps({c: dict(dict(lcsc=c, fetched_at=time.time()), **r) for c, r in data.items()}))
+        return PartDB(f, **kw)
+    return make
 
 
 @pytest.mark.parametrize("package, joints, guessed", [
@@ -18,3 +46,21 @@ from jlcq.parts import guess_joints
 ])
 def test_guess_joints_names(package, joints, guessed):
     assert guess_joints(package) == (joints, guessed)
+
+
+@pytest.mark.parametrize("code, need, bought", [
+    # calcQuantity in observations/raw/jlc-pcba-*.json, Standard
+    ("C25804", 200, 210), ("C25804", 5000, 5010), ("C25804", 6000, 6012), ("C25804", 7600, 7615), ("C25804", 10000, 10020),
+    ("C25804", 45000, 45090), ("C25804", 100000, 100200), ("C25804", 200000, 200400),
+    ("C1525", 100, 115), ("C1525", 5000, 5015), ("C1525", 10000, 10015), ("C1525", 20000, 20035),
+    ("C2040", 1000, 1000),
+])
+def test_recorded_spares(analyze, db, p, code, need, bought):
+    detail = dict(jlc_detail=True, jlc_price=1)
+    data = {"C25804": dict(type="basic", package="0603", jlc_loss=10, jlc_least=20, **detail),
+            "C1525": dict(type="basic", package="0402", jlc_loss=15, jlc_least=20, **detail),
+            "C2040": dict(type="extended", package="LQFN-56(7x7)", jlc_loss=0, **detail)}
+    for with_detail in (True, False):
+        data[code]["jlc_detail"] = with_detail
+        line, = analyze(f"part,qty\n{code},{need}\n", boards=1, db=db(data, offline=True), tier="standard").lines
+        assert line.buy == bought
