@@ -28,7 +28,7 @@ class Shape:
     func: str = ""                # X2 aperture function (SMDPad, ViaPad, Conductor, ...)
     ap: str = ""                  # aperture template: C, R, O, P or a macro name
     ref: str = ""                 # X2 component (TO.C or TO.P)
-    pin: str = ""
+    pin: str | None = None        # X2 pad number (TO.P); None: not a component's pad
     net: str = ""
     dark: bool = True             # polarity (LPD / LPC)
 
@@ -356,9 +356,8 @@ def _ref(to: dict[str, str]) -> str:
     return to.get("C", "")
 
 
-def _pin(to: dict[str, str]) -> str:
-    p = to.get("P", "").split(",")
-    return p[1] if len(p) > 1 else ""
+def _pin(to: dict[str, str]) -> str | None:
+    return (to["P"] + ",").split(",")[1] if "P" in to else None
 
 
 def _arc_points(x0, y0, x1, y1, i, j, cw, multi, n=16):
