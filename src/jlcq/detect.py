@@ -486,7 +486,7 @@ def from_design(path: str | Path, rep: Report) -> None:
                 continue
             pat = _kv(node, "at") or ["at", 0, 0]
             px, py = _xf(fx, fy, frot, float(pat[1]), float(pat[2]))
-            prot = float(pat[3]) if len(pat) > 3 else frot
+            prot = float(pat[3]) if len(pat) > 3 else 0.0       # the board's angle; KiCad leaves out a 0
             size = _kv(node, "size") or ["size", 0, 0]
             drill = _kv(node, "drill")
             dval = 0.0
@@ -564,7 +564,23 @@ def _arc3(a, m, b, n=16):
     return [(ux + r * math.cos(a1 + span * k / n), uy + r * math.sin(a1 + span * k / n)) for k in range(n + 1)]
 
 
+def _covers(s: G.Shape, x, y) -> bool:
+    """Copper of this flash or region at (x, y)? Its real shape: a ring's hole and a round pad's corners are bare."""
+    if s.kind == "region":
+        return _inside(x, y, s.pts)
+    x, y, hit = x - s.x, y - s.y, False
+    for on, pts, r in s.parts:
+        if _seg_dist(x, y, *pts[0], *pts[-1]) <= r if r else _inside(x, y, pts):
+            hit = on
+    return hit
+
+
 def _in_pad(x, y, p, grow=0.0) -> bool:
+    if "copper" in p:            # from gerbers: the drill's centre and rim
+        if abs(x - p["x"]) > p["w"] / 2 or abs(y - p["y"]) > p["h"] / 2:
+            return False
+        rim = [(-grow * math.cos(k * math.pi / 4), -grow * math.sin(k * math.pi / 4)) for k in range(8)]
+        return all(_covers(p["copper"], x + dx, y + dy) for dx, dy in [(0, 0)] + rim)
     dx, dy = x - p["x"], y - p["y"]
     a = math.radians(p["rot"])
     lx = dx * math.cos(a) - dy * math.sin(a)
@@ -867,15 +883,14 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
     gpaste = {k: index(v.shapes) for k, v in pastes.items()}
 
     # vias: X2 ViaDrill, else small plated holes with a small copper ring and no paste
+    def around(h: G.Hole) -> list[G.Shape]:
+        """The copper flashed at the hole; a drill file in inches is up to a few microns off."""
+        return [s for grid in (gtop, gbot) for s in grid.get((int(h.x // 2), int(h.y // 2)), [])
+                if s.kind == "flash" and abs(s.x0 - h.x) < 0.02 and abs(s.y0 - h.y) < 0.02]
+
     def ring_at(h: G.Hole):
-        """The copper flash centred on the hole (its pad or via ring)."""
-        best = None
-        for grid in (gtop, gbot):
-            for s in grid.get((int(h.x // 2), int(h.y // 2)), []):
-                if s.kind == "flash" and abs(s.x - h.x) < 0.02 and abs(s.y - h.y) < 0.02 and s.w >= h.d:
-                    if best is None or s.w < best.w:
-                        best = s
-        return best
+        """The smallest copper flash around the hole (its pad or via ring)."""
+        return min((s for s in around(h) if s.w >= h.d), key=lambda s: s.w, default=None)
 
     def is_via(h: G.Hole) -> bool:
         if not h.plated or h.slot:
@@ -914,19 +929,22 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
 
     # SMD pads: copper flashes/regions that have paste (or are marked SMDPad), per outer side;
     # not the rings of drilled holes
-    hole_xy = {(round(h.x, 2), round(h.y, 2)): h.d for h in through_holes}
+    drilled = {id(s): h.d for h in through_holes for s in around(h)}
     for side, lay, grid_p in (("top", top, gpaste.get("top")), ("bottom", bot, gpaste.get("bottom"))):
         if not lay:
             continue
         for s in lay.shapes:
             if not s.dark or s.kind not in ("flash", "region"):
                 continue
-            hd = hole_xy.get((round(s.x, 2), round(s.y, 2))) if s.kind == "flash" else None
+            hd = drilled.get(id(s))
             if hd is not None and max(s.w, s.h) <= hd + 0.6:
                 continue          # a via ring
             fn = s.func.lower()
             if "via" in fn or "componentpad" in fn or "castellat" in fn or "conductor" in fn or "fiducial" in fn:
                 continue
+            if not fn and s.kind == "region" and side in gmask and not any(
+                    max(m.w, m.h) >= 0.8 * max(s.w, s.h) for m in gmask[side].get((int(s.x // 2), int(s.y // 2)), [])):
+                continue          # a pour: solder mask covers most of it
             x0, y0, x1, y1 = s.bbox()
             has_paste = bool(grid_p) and any(x0 <= q.x <= x1 and y0 <= q.y <= y1
                                              for q in grid_p.get((int(s.x // 2), int(s.y // 2)), []))
@@ -939,7 +957,7 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
                 lname = "F" if side == "top" else "B"
                 pads.append(dict(ref=s.ref, num=s.pin, type="smd", shape="circle" if s.ap == "C" else "rect",
                                  x=s.x, y=s.y, rot=0,
-                                 w=s.w, h=s.h, drill=0.0,
+                                 w=s.w, h=s.h, drill=0.0, copper=s,
                                  layers=[f"{lname}.Cu", f"{lname}.Mask"] + ([f"{lname}.Paste"] if has_paste else []),
                                  props=[], post=[], post_angle=[]))
 

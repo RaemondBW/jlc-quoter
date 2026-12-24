@@ -1,0 +1,75 @@
+"""Vias in pads, and options read from copper, holes and the stackup."""
+import pytest
+
+from gerber_text import board, flash, gerber, rect, region  # noqa: F401 (board is a fixture)
+from jlcq.detect import detect, pcb_fields
+
+
+def excellon(tools, head="METRIC", fmt=lambda x, y: f"X{x:.3f}Y{y:.3f}"):
+    """tools: (lines before the tool, its diameter, holes)."""
+    defs = "".join(f"{pre}T{i + 1}C{d}\n" for i, (pre, d, _) in enumerate(tools))
+    body = "".join(f"T{i + 1}\n" + "".join(fmt(*h) + "\n" for h in holes) for i, (*_, holes) in enumerate(tools))
+    return f"M48\n{head}\n{defs}%\nG90\nG05\n{body}M30\n"
+
+
+def kicad(tmp_path, *items):
+    path = tmp_path / "b.kicad_pcb"
+    path.write_text('(kicad_pcb (version 20241229) (layers (0 "F.Cu" signal) (2 "B.Cu" signal))\n' + "\n".join(items) + ")")
+    rep = detect([path])
+    rep.fields = pcb_fields(rep)
+    return rep
+
+
+# ---- vias in pads: the pad's real shape
+
+RING = "%AMRing*1,1,$1,0,0*1,0,$2,0,0*%\n"
+TURN = "%AMTurn*21,1,$1,$2,0,0,$3*%\n"
+SHIFT = "%AMShift*21,1,2,2,3,0,0*%\n"
+
+
+@pytest.mark.parametrize("aperture, vias, inside", [
+    ("Ring,9.2X6.8", [(31, 20), (33.9, 23.9), (26, 20)], 1),      # in its hole, in a corner of its square, on copper
+    ("C,3X1", [(30.2, 20), (31, 20)], 1),                         # the same with a standard aperture
+    ("O,6X2", [(32.4, 20), (32.9, 20.9)], 1),
+    ("P,4X3", [(31, 20), (28.5, 20)], 1),                         # a triangle pointing to +x
+    ("Turn,3X0.6X0", [(31.2, 20)], 1),
+    ("Turn,3X0.6X90", [(31.2, 20)], 0),
+    ("Turn,3X0.6X90", [(30, 21.2)], 1),
+    ("Shift", [(33.5, 20), (30, 20)], 1)])                          # drawn 3 mm beside its flash point
+def test_via_in_real_pad_shape(board, aperture, vias, inside):
+    pad = gerber(flash([(30, 20)]), aperture, macros=RING + TURN + SHIFT)
+    rep = board(gtl=pad, gts=pad, gtp=pad, drl=excellon([("", 0.3, vias)]))
+    assert rep.facts["via_in_pad"] == inside
+    assert any("inside SMD pads" in w for w in rep.warnings) == bool(inside)
+
+
+def test_hole_in_a_pad_drawn_off_centre(board):
+    pad = gerber(flash([(30, 20)]), "Off", macros="%AMOff*21,1,3,1,1,0,0*%\n")
+    rep = board(gtl=pad, gbl=pad, gts=pad, gbs=pad, drl=excellon([("", 0.4, [(30, 20)])]))
+    assert not rep.facts["via_in_pad"] and "vias" not in rep.facts       # the pad's own hole
+
+
+def test_pour_is_not_a_pad(board):
+    pads, vias = [(29, 20), (31, 20)], [(5 * i, 8) for i in range(1, 11)]
+    paste = gerber(flash(pads), "R,1X1")
+    cu = gerber(region(rect(1, 1, 59, 39)) + flash(pads) + flash(vias, 11), "R,1X1", "C,0.6")
+    assert board(gtl=cu, gts=paste, gtp=paste, drl=excellon([("", 0.3, vias)])).facts["via_in_pad"] == 0
+    ell = gerber(region([(20, 10), (30, 10), (30, 12), (22, 12), (22, 20), (20, 20), (20, 10)]))
+    rep = board(gtl=ell, gts=ell, gtp=ell, drl=excellon([("", 0.3, [(21, 18), (28, 18)])]))
+    assert rep.facts["via_in_pad"] == 1                            # an L-shaped pad, one via beside its corner
+
+
+def test_via_rings_with_an_inch_drill_file(board):
+    vias = [(5 + 1.2345 * i, 5 + .7123 * i) for i in range(40)]
+    rings, holes = gerber(flash(vias), "C,0.6"), gerber(flash(vias), "C,0.7")
+    drl = excellon([("", 0.0118, vias)], "INCH", lambda x, y: f"X{x / 25.4:.4f}Y{y / 25.4:.4f}")
+    rep = board(gtl=rings, gbl=rings, gts=holes, gbs=holes, drl=drl)
+    assert (rep.facts["vias"], rep.facts["via_in_pad"], rep.fields["via_covering"]) == (40, 0, "untented")
+
+
+def test_design_pad_angle_is_absolute(tmp_path):
+    pcb = lambda angle, *via: kicad(tmp_path, f"""(footprint "T" (layer "F.Cu") (at 30 20 270)
+        (pad "1" smd rect (at 0 0{angle}) (size 3 0.6) (layers "F.Cu" "F.Mask" "F.Paste")))
+        (via (at {via[0]} {via[1]}) (size 0.6) (drill 0.3) (layers "F.Cu" "B.Cu"))""").facts["via_in_pad"]
+    assert pcb("", 31.2, 20) == 1 and pcb("", 30, 21.2) == 0       # KiCad leaves out an angle of 0
+    assert pcb(" 270", 31.2, 20) == 0 and pcb(" 270", 30, 21.2) == 1
