@@ -311,7 +311,8 @@ What files can't say (outline tolerance, brand, packaging, reports, UL mark, bui
 at JLC's default and is listed. Vias in pads are reported, not priced: JLC's form doesn't require
 filled vias for them, but `jlcq detect` suggests `via_covering = "epoxy_filled"`.
 
-The test boards in `tests/data/` (made by `scripts/make_test_boards.py`) carry every feature.
+The test boards in `tests/data/` (made by `scripts/make_test_boards.py`, which needs KiCad 10's
+`kicad-cli` on PATH or in /Applications) carry every feature.
 
 ## Part data (LCSC + JLC)
 
