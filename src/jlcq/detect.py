@@ -182,7 +182,9 @@ class Outline:
 
 def _outline(segs) -> Outline:
     loops = [l for l in _chain(segs) if len(l) > 3 and math.hypot(l[0][0] - l[-1][0], l[0][1] - l[-1][1]) < 0.05]
-    outer = [l for l in loops if not any(m is not l and abs(_area(m)) > abs(_area(l)) and _inside(*l[0], m) for m in loops)]
+    areas = [abs(_area(l)) for l in loops]
+    outer = [l for l, a in zip(loops, areas)          # lines of no length make loops too
+             if a > 1 and not any(b > a and _inside(*l[0], m) for m, b in zip(loops, areas))]
     return Outline(segs, loops, outer)
 
 
@@ -624,7 +626,7 @@ def _common(rep: Report, src: str, out: Outline, *, pads, vias, widths, layers) 
             rep.warnings.append(f"{len(out.boards)} separate boards in one file: JLC charges this as "
                                 f"{'a panel' if len(sizes) == 1 else f'{len(sizes)} designs'}; set pcb.panel / pcb.designs")
     elif not bb:
-        rep.warnings.append("no board outline found (Edge.Cuts / profile layer); size not detected")
+        rep.warnings.append("no board outline found (Edge.Cuts / profile layer); size not detected, set pcb.size")
     # a customer panel: one outline holding several boards held by tabs with mouse bites
     bites = [(p["x"], p["y"], p["drill"] / 2) for p in pads if p["type"] == "np_thru_hole" and 0.3 <= p["drill"] <= 1.0]
     if bb and len(out.boards) == 1 and (len(bites) >= 6 or len(out.loops) > 1):
@@ -791,6 +793,35 @@ def from_job(data: dict, rep: Report) -> None:
 
 # =========================================================================== gerbers
 
+def _pick_outline(layers: list[G.Layer], rep: Report) -> Outline:
+    """The outline file JLC goes by: one with a complete outline, and of several the lowest .GM number, then .GM, then
+    .GKO and others (jlcpcb.com/help/article/instructions-for-ordering, 12). An X2 profile says that it is the one.
+    Complete is one closed line around most of the copper: layers with part bodies have closed lines too. If no file
+    has that, the largest one is used."""
+    copper = [(s.x, s.y) for l in layers if l.role == "copper" for s in l.shapes]
+    copper = copper[::len(copper) // 100 + 1]
+
+    def rank(found):
+        l, out = found
+        m = re.search(r"\.gm(\d*)$", l.name.lower())
+        x0, y0, x1, y1 = out.bbox
+        complete = len(out.boards) == 1 and sum(_inside(*xy, out.boards[0]) for xy in copper) >= len(copper) / 2
+        return (not l.attrs.get("FileFunction", "").startswith("Profile"), not complete,
+                (int(m[1] or 98) if m else 99) if complete else -(x1 - x0) * (y1 - y0))
+
+    found = [(l, _outline([s for sh in l.shapes for s in _shape_segs(sh)])) for l in layers if l.role == "outline"]
+    found = sorted((f for f in found if f[1].segs), key=rank)
+    if not found:
+        return _outline([])
+    names = [f"{l.name} ({o.bbox[2] - o.bbox[0]:.4g}x{o.bbox[3] - o.bbox[1]:.4g} mm)" for l, o in found]
+    out = found[0][1]
+    other = [n for n, (_, o) in zip(names, found) if any(abs(a - b) > 0.1 for a, b in zip(o.bbox, out.bbox))]
+    if other:
+        rep.warnings.append(f"board outline read from {names[0]}, ignoring {', '.join(other)}. If that is the wrong file, "
+                            "take it out of the gerbers or set pcb.size")
+    return out
+
+
 def from_gerbers(path: str | Path, rep: Report) -> None:
     src = "gerbers"
     layers = G.load(path)
@@ -807,11 +838,7 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
         rep.set("layers", n_cu, src, f"{n_cu} copper layer files")
     soft = next((l.software for l in layers if l.software), "")
     rep.facts["software"] = soft
-    outline_layers = [l for l in layers if l.role == "outline"]
-    segs = [s for l in outline_layers for sh in l.shapes for s in _shape_segs(sh)]
-    if not segs:   # some tools put the outline on a mechanical layer only; fall back to copper extents
-        rep.warnings.append("no outline layer in the gerbers: size from copper extents (check)")
-    out = _outline(segs)
+    out = _pick_outline(layers, rep)
 
     top = next((l for l in cu if l.index == 1), None)
     bot = next((l for l in cu if l.index == n_cu and n_cu > 1), None)
