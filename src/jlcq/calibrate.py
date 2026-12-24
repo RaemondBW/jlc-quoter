@@ -84,7 +84,7 @@ def residuals(obs: list[Obs], p: dict) -> list[tuple[Obs, str, float, float]]:
     for o in obs:
         items = predict_items(o, rates[o.date])
         for k, v in o.observed.items():
-            rows.append((o, k, v, round(items.get(k, 0.0), 2)))
+            rows.append((o, k, v, round(items.get(k, 0.0), 3)))   # JLC keeps SMT joints at 0.001
     return rows
 
 

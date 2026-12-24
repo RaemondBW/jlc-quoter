@@ -61,7 +61,7 @@ def reprice(ws, changes):
     keys = [k for k in ws.params["pcb"]["options"] if k != "flags"] + list(FLAG_OPTIONS)
     keys.extend(["layers", "flying_probe"])
     if data["enabled"]:
-        keys.extend(["tier", "nitrogen", "confirm_placement", "edge_rails"])
+        keys.extend(["tier", "nitrogen", "confirm_placement", "edge_rails", "depanel", "baking"])
     if not isinstance(changes, dict):
         raise ValueError("Expected quote settings")
     for key, value in changes.items():

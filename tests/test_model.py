@@ -73,6 +73,7 @@ def test_measured_assembly(p):
     """Whole assembly totals captured 2026-12-08 (50x50 board, mixed BOM, nitrogen on)."""
     mix = dict(smt_joints=265, tht_joints=4, unique_basic=1, unique_extended=1, unique_preferred=1,
                nitrogen=True, board_area_cm2=25.0)
+    p = P.as_of(p, "2026-12-08")
     # economic, 10 boards: 8.24 + 1.55 + 12.92 parts + 3.09 + 4.505 + 3.61 + 0.73 + 0.99
     q = quote_pcba(PcbaSpec(tier="economic", qty=10, parts_cost=12.92, extra_tht_joints=4, **mix), p)
     assert q.total == pytest.approx(35.64, abs=0.01)
@@ -93,7 +94,7 @@ def test_panel_pcb(p):
     it = quote_pcb(s, p).items()
     assert it["engineering"] == 4 and it["board"] == 5.5 and it["opt.finish"] == 1.4   # no promo
     a = PcbaSpec.from_dict(M.pcba_defaults_from_pcb({"qty": 20, "smt_joints": 200, "nitrogen": True}, s))
-    assert a.units == 5 and a.unit_area_cm2 == pytest.approx(104.04)
+    assert a.units == 5 and a.unit_area_cm2 == pytest.approx(102 * 112 / 100)      # rails count
     assert quote_pcba(a, p).items()["nitrogen"] == 0.91          # per panel, not per board
 
 
@@ -106,7 +107,7 @@ def test_skulpt_panels(p):
         {"tier": "standard", "qty": 10, "smt_joints": 106, "extra_smt_joints": 78, "unique_basic": 3,
          "unique_extended": 2, "parts_cost": 20.09}, left))
     it = quote_pcba(a, p).items()
-    assert it["packing"] == 0.56            # whole panel incl. rails: 0.50 + 0.00003 * 5 * 409.3 cm^2
+    assert it["packing"] == 0.56            # whole panel incl. rails: 0.50 + 0.30 * 0.21 m^2
     assert round(quote_pcba(a, p).total, 2) == 64.35
 
 

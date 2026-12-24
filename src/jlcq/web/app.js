@@ -10,7 +10,7 @@ const labels = {
  no_xout:"Reject X-outs",paper_between:"Paper separators",panel:"Panelization",panel_x:"Boards across",panel_y:"Boards down",
  rail_mm:"Rail width (mm)",panel_spacing_mm:"Board spacing (mm)",designs:"Distinct designs",tier:"Assembly service",sides:"Assembly sides",
  smt_joints:"SMT joints / board",tht_joints:"THT joints / board",parts_cost:"Parts cost / board ($)",extra_smt_joints:"Spare SMT joints / order",
- extra_tht_joints:"Spare THT joints / order",xray_components:"X-ray parts / board",nitrogen:"Nitrogen reflow",unique_extended:"Unique extended parts",
+ extra_tht_joints:"Spare THT joints / order",xray_components:"X-ray parts / board",nitrogen:"Nitrogen reflow",depanel:"Depanel before delivery",baking:"Bake components",unique_extended:"Unique extended parts",
  unique_basic:"Unique basic parts",unique_preferred:"Unique preferred parts",auto_confirm_file:"Automatic file confirmation"
 };
 const pretty = s => String(s).replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
@@ -104,6 +104,8 @@ const glossary={
  tier:"Economic or Standard assembly pricing. Automatic selection uses the finish, quantity and component restrictions.",
  confirm_placement:"Request a placement preview for approval before assembly.",
  edge_rails:"Extra strips along the board edges for assembly-line handling.",
+ depanel:"JLC separates the boards and removes the rails before delivery.",
+ baking:"Drying of moisture-sensitive parts before soldering.",
  per_board:"How many copies of this component are fitted to each board or quoted panel.",
  buy:"Total units purchased, including attrition allowances and minimum purchases.",
  extra:"Units purchased beyond the number placed, including spares and minimum order quantities.",

@@ -19,7 +19,7 @@ SAMPLE = dict(smt_joints=124, tht_joints=4, unique_basic=8, unique_extended=3)
 ASSEMBLY = ("tier", "sides", "stencil_sides", "smt_joints", "tht_joints", "extra_smt_joints",
             "extra_tht_joints", "pre_reflow_joints", "unique_basic", "unique_extended",
             "unique_preferred", "parts_cost", "xray_components", "confirm_placement",
-            "nitrogen", "flex", "edge_rails")
+            "nitrogen", "flex", "edge_rails", "depanel", "baking")
 
 
 def schema(params):
@@ -123,7 +123,8 @@ class Workspace:
                 pcb.pop("flying_probe", None)
             if "bom" in self.files:
                 assembly = {k: v for k, v in assembly.items() if k in
-                            ("tier", "nitrogen", "confirm_placement", "flex", "edge_rails", "pre_reflow_joints")}
+                            ("tier", "nitrogen", "confirm_placement", "flex", "edge_rails", "depanel",
+                             "baking", "pre_reflow_joints")}
                 assembly.update(self.files)
                 pcb["detect"] = False
             else:

@@ -338,7 +338,7 @@ per_extra_design = 4.06                  # [measured] "Panel" line: 4.06/8.12/12
 # ---------------------------------------------------------------------------
 # PCB assembly
 # ---------------------------------------------------------------------------
-# All [measured] values below come from ~150 assembly quotes taken on 2026-12-08 through the
+# [measured] values without a date come from ~150 assembly quotes taken on 2026-12-08 through the
 # smt-order page's price API (50x50 board; 100x 0603 resistors; a mixed BOM with an RP2040,
 # NE555, a 4-pin THT header and 0402 caps on the bottom), 2..2000 boards, singles and panels.
 [pcba.economic]
@@ -347,16 +347,19 @@ sides = [1, 2]                           # [measured] both sides are offered now
 finishes = ["hasl_lead_free", "enig"]    # [measured] OSP / leaded HASL grey out Economic on the quote form
 setup = 8.24                             # [measured] per order
 setup_double = 8.24                      # [measured] not doubled for two sides
-setup_per_extra_design = 8.24            # [guess] assumed = setup
+setup_per_extra_design = 8.24            # [official] same as setup
 stencil = 1.55                           # [measured] per side
 stencil_double = 3.09                    # [measured]
 feeder_extended = 3.09                   # [measured] per unique extended SMT part; THT parts exempt
 feeder_preferred = 0.0                   # [measured] preferred extended (e.g. NE555DR) free
 feeder_basic = 0.0                       # [measured]
 packing_fixed = 0.0                      # [measured] none
-packing_per_cm2 = 0.0
+packing_per_m2 = 0.0
 smt_tiers = [ { from = 1, rate = 0.0017 } ]                          # [measured] flat, 400..132k joints
 fixtures = false                         # [measured] none, even double-sided
+# Nitrogen reflow: fixed + per_unit per board (or panel), to the cent. The form locks it on
+# for Economic. [measured] 2..1000 boards, 50x50 and 300x300, panels of 4..81 boards
+nitrogen_reflow = { fixed = 0.8279, per_unit = 0.01654 }
 
 [pcba.standard]
 sides = [1, 2]
@@ -370,18 +373,24 @@ stencil_double = 16.54                   # [measured]
 feeder_extended = 1.55                   # [measured] every unique SMT part (basic too); THT exempt
 feeder_preferred = 1.55
 feeder_basic = 1.55
-packing_fixed = 0.50                     # [measured] 0.50 + 0.00003 * order cm^2, rounded DOWN to the cent
-packing_per_cm2 = 0.00003                # [measured] panels: array area without rails
+packing_fixed = 0.50                     # [measured] 0.50 + 0.30 per m^2 of boards or panels with their
+packing_per_m2 = 0.30                    # rails, m^2 rounded UP to 0.01, result rounded DOWN to the cent
+                                         # (panels with rails on all four sides can be a cent off)
 smt_tiers = [                            # [measured] rate picked by order joints incl. attrition parts
   { from = 1, rate = 0.0017 },           # 42,750 joints -> 0.0017
   { from = 50001, rate = 0.0013 },       # 50,100 / 90,180 -> 0.0013
   { from = 100001, rate = 0.0012 },      # 100,200+ -> 0.0012
 ]
-single_board_min = 0.0                   # [measured] help page's 0.48/board minimum not applied (2 boards x 200 joints)
+# "Single board assembly surcharge" (API: singleProcessMoney): setup + feeders + SMT joints are
+# topped up to this much per board, or per panel. [measured 2026-12-24] 12 orders of 100..1000 boards
+single_board_min = 0.48
 handling_min_gap = 0.0                   # [measured] help page says std - econ >= 14.93; not applied (std 500 boards is cheaper per joint)
 fixtures = true
-fixture_when = "double_tht"              # [measured] double-sided orders with THT parts only (a double-sided
-                                         # all-SMT board gets none); counts match the table below
+fixture_max_thickness = 0.8              # [measured 2026-12-24] 0.4, 0.6, 0.8 mm boards; none at 1.0 and up
+fixture_when = "double_tht"              # [measured] thicker boards: double-sided orders with THT parts only
+                                         # (a double-sided all-SMT board gets none); counts match the table below
+# [measured 2026-12-24] 5..1000 boards; per_unit counts each side
+nitrogen_reflow = { fixed = 99.248120, per_unit = 0.033083 }
 
 [pcba.common]
 hand_solder_labor = 3.61                 # [measured] per order, when any THT joints
@@ -391,14 +400,14 @@ manual_tiers = [                         # $/joint, by total THT joints incl. sp
   { from = 30001, rate = 0.012 },        # [official]
 ]
 pre_reflow_per_joint = 0.016             # [official]
-large_size_cm2 = 650.0                   # [measured] per board, or per panel array without rails
+large_size_cm2 = 650.0                   # [measured] per board or per panel
 large_size_fee = 57.89                   # [measured] flat, both tiers
-confirm_placement = 0.45                 # [official]
-# Nitrogen reflow (advanced option): 0.8279 + 0.01654 per board/panel, to the cent.
-# [measured] 24 points, 2..1000 boards, all exact; same for 50x50 and 300x300 boards and for
-# panels of 4..81 boards (counted per panel). The quote page locks it on for Economic
-# ("Yes (for Economic)") and defaults it off for Standard; pcba.nitrogen overrides.
-nitrogen_reflow = { fixed = 0.8279, per_unit = 0.01654 }
+confirm_placement = 0.45                 # [measured]
+# "Depanel boards & edge rail before delivery" and "Bake Components". The form shows both prices but
+# leaves them out of its total: JLC charges them after the review. [measured 2026-12-24]
+# Depaneling: per board or panel, and more for each board above 10 on a panel (2..100 orders, 1..25 boards).
+depanel = { fixed = 1.654135, per_unit = 0.330827, boards_included = 10, per_extra_board = 0.033083 }
+baking = 7.94                            # flat, 5..500 boards
 xray_tiers = [                           # [official] $/component by component count
   { from = 1, rate = 1.65 },             # [measured] 5 X-ray parts -> $8.25 (help page: 1.64)
   { from = 11, rate = 0.82 },
@@ -408,7 +417,7 @@ xray_tiers = [                           # [official] $/component by component c
   { from = 1001, rate = 0.16 },
   { from = 3001, rate = 0.082 },
 ]
-# Standard double-sided fixtures by board qty [official table, measured 2..2000 boards]
+# Standard fixtures by quantity of boards, or panels when panelized [official table, measured 2..2000 boards]
 fixture_rigid = [
   { from = 1, count = 2 }, { from = 30, count = 3 }, { from = 100, count = 5 },
   { from = 200, count = 10 }, { from = 350, count = 15 }, { from = 500, count = 20 },
@@ -441,11 +450,13 @@ tht = { pct = 0.0, min_extra = 1, jlc_loss = true }
 [pcba.attrition.standard.by_package]
 "0402" = { pct = 0.00175, min_extra = 15, jlc_loss = true }
 
-# JLC componentPad / purchase quantity, 2026-12-09. These are billed counts,
+# JLC componentPad / purchase quantity, 2026-12-09 unless marked. These are billed counts,
 # independent of physical copper counts. Explicit BOM and job values win.
 [pcba.parts.billed_joints]
 C99176 = 1     # RP2040 motor controller, MT60, 10 / 10
 C266619 = 14   # OpenFlops, microSD, 70 / 5
+C2916349 = 4   # M2 SMD standoff, 2026-12-24
+C2916378 = 2   # M4 SMD standoff, 2026-12-24
 
 # Rates JLC has since changed. `check` and `calibrate` price a recorded quote with the rates of its
 # date, so older observations stay useful: `value` replaced the one at `path` up to and including
@@ -462,3 +473,11 @@ value = [ { qty = 5, price = 4.0 }, { qty = 10, price = 5.0 } ]
 until = "2026-12-11"
 path = "pcb.layers.4.promo.prices"
 value = [ { qty = 5, price = 8.0 }, { qty = 10, price = 8.0, max_w = 51.0, max_h = 51.0 }, { qty = 10, price = 14.0 } ]
+[[superseded]]
+until = "2026-12-11"
+path = "pcba.standard.single_board_min"
+value = 0.0
+[[superseded]]
+until = "2026-12-11"
+path = "pcba.standard.nitrogen_reflow"
+value = { fixed = 0.8279, per_unit = 0.01654 }

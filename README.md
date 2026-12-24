@@ -167,8 +167,8 @@ does on orders nobody has measured:
 |---|---|---|---|
 | Bare PCB totals (quote page and its price API) | 277 | 277 | |
 | Every PCB form option, 1/2/4/6 layers (price API) | 1,279 | 1,279 | |
-| Assembly totals (Economic + Standard) | 118 | 105 | 1-4¢ |
-| Assembly line items (fees, excluding the board) | 814 | 799 | up to 4¢ |
+| Assembly totals (Economic + Standard) | 118 | 118 | |
+| Assembly line items (fees, excluding the board) | 814 | 813 | half a cent |
 | The board's price inside those assembly orders | 121 | 121 | |
 
 JLC changes its prices. A quote is compared with the rates of its day: `[[superseded]]` rows at the end of
@@ -235,17 +235,21 @@ double sided, with panels from 1x2 to 8x8:
 | SMT joints | $0.0017 at any quantity | $0.0017, $0.0013 above 50,000 joints, $0.0012 above 100,000 |
 | Feeder fee | $3.09 per unique extended SMT part (preferred and THT free) | $1.55 per unique SMT part, any type |
 | Spare parts | extended parts only: JLC's per-part spares | every part: JLC's per-part spares, or 0.2% on big orders |
-| Packaging | none | $0.50 + $0.00003 per cm² of board (or whole panel, rails included), rounded down |
-| Fixtures | none | double-sided only: $8.2705 x 2/3/5/10/15/20 (by board qty) |
+| Packaging | none | $0.50 + $0.30 per m² of boards (or whole panels, rails included), area rounded up to 0.01 m², price rounded down |
+| Fixtures | none | boards of 0.8 mm and thinner, and double-sided boards with THT parts: $8.2705 x 2/3/5/10/15/20 (by quantity of boards or panels) |
+| Minimum | none | setup, feeders and SMT joints together at least $0.48 per board or panel ("Single board assembly surcharge") |
+| Nitrogen reflow | always on: $0.8279 + $0.01654 per board or panel | off unless `pcba.nitrogen = true`: $99.25 + $0.0331 per board or panel and side |
 
 Both tiers:
 - **Through-hole parts:** $3.61 hand-soldering labor, plus $0.0165 per THT joint, including the spare part's joints (1 spare per THT line).
-- **Large boards:** $57.89 when a board, or a panel's array without rails, exceeds 650 cm².
+- **Large boards:** $57.89 when a board or panel exceeds 650 cm². Panels are counted with their rails;
+  JLC's prices of 2026-12-08 left the rails out.
 - **Spare parts:** JLC buys max(need + `lossNumber`, `leastNumber`) of a part, using its own per-part numbers
   (a JST SH connector +4, a slide switch +8, 1N4148W +14, a single 0603 resistor bought as 20). jlcq
   reads them from JLC's part data (below). The spare parts' joints are billed too.
-- **Nitrogen reflow:** $0.8279 + $0.01654 per board, or per panel when panelized. The quote page locks
-  it on for Economic and leaves it off for Standard; `pcba.nitrogen` overrides.
+- **Depaneling** (`pcba.depanel = true`): $1.65 + $0.33 per panel, and $0.033 for each board of a panel
+  above ten. **Component baking** (`pcba.baking = true`): $7.94. The form shows both, but leaves them out
+  of its total, since JLC charges them after the review. `jlcq` includes them.
 - **X-ray:** $1.65 per placement of a part JLC flags for X-ray (modules with pads underneath, BGAs; not
   QFNs), Standard only.
 - **Panels:** the quote page only offers Standard assembly for a "Panel by JLCPCB" panel (Economic is
@@ -255,7 +259,7 @@ Both tiers:
   When JLC switches such a board to Standard it may add two 5 mm rails on the long edges
   (`pcba.edge_rails = true`).
 - **Finish:** Economic is only offered with lead-free HASL or ENIG; `jlcq quote` warns otherwise.
-- **Not measured yet** (kept at help-page `[official]` values): X-ray above 10 parts, confirm placement, pre-reflow (pin-in-paste) joints, flex boards, more than one design on Economic (`setup_per_extra_design`).
+- **Not measured yet** (kept at help-page `[official]` values): X-ray above 10 parts, pre-reflow (pin-in-paste) joints, flex boards, more than one design on Economic (`setup_per_extra_design`).
 
 A real project: the two boards of a split keyboard (`observations/pcba-skulpt-2026-12-08.toml`) match
 to the cent ($44.12 Economic, $151.19 Standard; as 1x2 panels of 10 boards, $90.05 and $224.31;
@@ -268,7 +272,7 @@ and OpenFlops on Economic) match JLC to the cent on every line once the BOM hold
 JLC actually placed. What they taught the model:
 
 - A side with only THT parts gets no stencil (one stencil, double setup).
-- Fixtures are charged only for double-sided boards that also have THT parts.
+- Double-sided boards pay for fixtures only when they also have THT parts.
 - Spares are JLC's `lossNumber` exactly (0 means none, even for basic parts), once per side.
 - Pad counts: exposed pads count (`SOP-8-EP` = 9), FFC/FPC connectors add two mounting tabs, and
   numbers inside package names (`TO-220`, `CASE-A-3216`, `SOT-353`) are no longer read as pins.
