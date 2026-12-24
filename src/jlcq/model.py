@@ -215,7 +215,7 @@ def _surcharge(opt: dict, area_m2: float, qty: int, board_fee: float, regime: in
         amount += fb["fixed"]
     if opt.get("round_up") and step:
         amount = _ceil(amount, step)
-    return max(amount, opt.get("min", 0.0)) if amount or opt.get("min") else 0.0
+    return _round_cents(max(amount, opt.get("min", 0.0)))
 
 
 def _option(p: dict, layer_p: dict, group: str, value: str) -> dict | None:
@@ -236,7 +236,7 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
 
     W, H = spec.unit_w_mm, spec.unit_h_mm          # what JLC fabricates: a board or a panel
     billed_board_mm2 = max(W * H, p["pcb"].get("min_board_area_mm2", 0.0))
-    area_m2 = billed_board_mm2 * spec.qty / 1e6
+    area_m2 = round(billed_board_mm2 * spec.qty / 1e6, 4)
 
     # Collect option surcharges first (they can disable the promo).
     opts: list[tuple[str, str, dict]] = []
@@ -258,10 +258,9 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
     pick("silk_color", spec.silk_color.lower(), f"Silkscreen {spec.silk_color}")
     pick("finish", spec.finish, f"Finish {spec.finish}")
     pick("outer_copper_oz", _num_key(spec.outer_copper_oz), f"Outer copper {spec.outer_copper_oz}oz")
-    if spec.layers >= 4:
-        pick("inner_copper_oz", _num_key(spec.inner_copper_oz), f"Inner copper {spec.inner_copper_oz}oz")
+    pick("inner_copper_oz", _num_key(spec.inner_copper_oz), f"Inner copper {spec.inner_copper_oz}oz")
     pick("via_covering", spec.via_covering, f"Vias {spec.via_covering}")
-    if spec.layers >= 2:
+    if spec.layers >= 2 or spec.min_via is not None:
         tier = _via_tier_key(spec)
         pick("min_via", tier, f"Min via hole {tier}mm")
     pick("material", spec.material.lower(), f"Material {spec.material}")
@@ -291,7 +290,9 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
                 q.warnings.append(f"JLC doesn't offer {name.replace('_', ' ')} on {spec.layers}-layer boards")
                 continue
             opts.append((f"opt.{name}", name.replace("_", " ").capitalize(), o))
-    if spec.min_trace_mm < (0.09 if spec.layers >= 4 else 0.1) - 1e-9:
+    if spec.layers >= 4 and 0.076 <= spec.min_trace_mm < 0.09 - 1e-9:
+        q.warnings.append(f"min trace {spec.min_trace_mm} mm: JLC adds 20% to the order at file review, not included here")
+    elif spec.min_trace_mm < (0.09 if spec.layers >= 4 else 0.1) - 1e-9:
         q.warnings.append(f"min trace {spec.min_trace_mm} mm is below JLC's limit "
                           f"({0.09 if spec.layers >= 4 else 0.1} mm on {spec.layers}-layer boards)")
     if spec.base_material.lower() not in ("fr4", "fr-4"):
@@ -342,15 +343,16 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
         if spec.designs > 1:
             q.add("designs", "Extra designs", (spec.designs - 1) * pcb["designs"]["per_extra_design"])
 
-    # Large boards: fixed + per board, interpolated by single-board area.
     bb = pcb.get("big_board")
     if bb and billed_board_mm2 / 1e6 > bb["above_m2"]:
         a = billed_board_mm2 / 1e6
-        fixed = tier_rate([{"x": t["area_m2"], "rate": t["fixed"]} for t in bb["points"]], a, "x", "linear")
-        per = tier_rate([{"x": t["area_m2"], "rate": t["per_board"]} for t in bb["points"]], a, "x", "linear")
-        fee = fixed + per * spec.qty
+        fee = bb["rate"] * (a - bb["above_m2"]) * (bb["base_m2"] + a * spec.qty)
         fee = _ceil(fee, step) if bb.get("round_up") else round(fee, 2)
         q.add("big_board", "Large board fee", fee, f"{a:.4f} m^2 per board")
+    ls = pcb.get("long_side")
+    if ls and max(W, H) >= ls["from_mm"]:
+        q.add("long_side", "Long board fee", _surcharge(ls, area_m2, spec.qty, board_fee, regime_idx, 0.01),
+              f"side {max(W, H):g} mm")
 
     # Edge rounding / deburring on small boards, by shortest side.
     short = min(W, H)

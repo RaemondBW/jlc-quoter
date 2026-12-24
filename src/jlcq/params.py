@@ -52,6 +52,20 @@ def get(tree: Any, path: str) -> Any:
     return node
 
 
+def as_of(p: dict, day: str) -> dict:
+    """The plain parameter tree with the rates JLC charged on `day` (see `superseded` in params.toml)."""
+    p, rates = {k: v for k, v in p.items() if k != "superseded"}, p.get("superseded", [])    # no work the second time
+    for old in rates:
+        if day and day <= old["until"]:
+            *parents, last = _split(p, old["path"])
+            node = p
+            for part in parents:       # copy the changed branch only
+                node[part] = dict(node[part])
+                node = node[part]
+            node[last] = old["value"]
+    return p
+
+
 def set_(tree: Any, path: str, value: Any) -> None:
     parts = _split(tree, path)
     node = tree
@@ -72,6 +86,8 @@ def numeric_leaves(tree: Any, prefix: str = "") -> Iterator[str]:
     else:
         return
     for k, v in items:
+        if not prefix and k == "superseded":
+            continue
         path = f"{prefix}.{k}" if prefix else str(k)
         if isinstance(v, bool):
             continue

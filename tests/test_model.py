@@ -13,18 +13,21 @@ def p():
 
 
 def test_promo_2layer(p):
-    assert quote_pcb(PcbSpec(layers=2, width_mm=100, height_mm=100, qty=5), p).total == 4.0
+    assert quote_pcb(PcbSpec(layers=2, width_mm=100, height_mm=100, qty=5), p).total == 2.0
     assert quote_pcb(PcbSpec(layers=2, width_mm=102, height_mm=102, qty=10), p).total == 5.0
+    old = P.as_of(p, "2026-12-08")                                     # JLC asked $4 then
+    assert quote_pcb(PcbSpec(layers=2, width_mm=100, height_mm=100, qty=5), old).total == 4.0
+    assert quote_pcb(PcbSpec(layers=2, width_mm=100, height_mm=100, qty=5), P.as_of(p, "2026-12-24")).total == 2.0
 
 
 def test_promo_rotated_and_broken(p):
-    assert quote_pcb(PcbSpec(width_mm=100, height_mm=60, qty=5), p).items()["board"] == 4.0
+    assert quote_pcb(PcbSpec(width_mm=100, height_mm=60, qty=5), p).items()["board"] == 2.0
     q = quote_pcb(PcbSpec(width_mm=103, height_mm=100, qty=5), p)
     assert "engineering" in q.items()
     assert "engineering" in quote_pcb(PcbSpec(qty=15), p).items()      # promo is qty 5/10 only
     q = quote_pcb(PcbSpec(qty=5, thickness=2.0), p)                     # 2.0mm breaks the promo
     assert "opt.thickness" in q.items() and "engineering" in q.items()
-    assert quote_pcb(PcbSpec(qty=5, finish="enig"), p).items()["board"] == 4.0   # ENIG keeps it
+    assert quote_pcb(PcbSpec(qty=5, finish="enig"), p).items()["board"] == 2.0   # ENIG keeps it
 
 
 def test_measured_2layer(p):
@@ -32,10 +35,10 @@ def test_measured_2layer(p):
     cases = {
         ("120x100", 5): 9.8, ("200x150", 5): 18.5, ("100x100", 30): 32.9,
         ("100x100", 100): 85.4, ("50x50", 40): 16.2, ("200x150", 100): 240.0,
-        ("400x300", 5): 109.2, ("10x10", 5): 4.2,
+        ("400x300", 5): 109.2, ("10x10", 5): 2.2,
     }
     for (size, qty), total in cases.items():
-        assert quote_pcb(PcbSpec.from_dict({"size": size, "qty": qty}), p).total == pytest.approx(total, abs=0.11), (size, qty)
+        assert quote_pcb(PcbSpec.from_dict({"size": size, "qty": qty}), p).total == total, (size, qty)
 
 
 def test_price_per_board_falls_with_qty(p):

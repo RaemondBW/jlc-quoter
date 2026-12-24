@@ -159,26 +159,33 @@ remains in the estimate. Apply substitutions to the BOM before comparing orders.
 
 ## How accurate is it?
 
-Checked against real JLC quotes captured on 2026-12-08..11 (`observations/`):
+Checked against real JLC quotes captured on 2026-12-08..11 and 2026-12-24 (`observations/`). The rates
+were read off these same quotes, so the table shows that the model has the right structure, not how it
+does on orders nobody has measured:
 
-| | quotes | match to the cent | within 1% |
+| | quotes | match to the cent | the others |
 |---|---|---|---|
-| Bare PCB totals (quote page) | 170 | 150 | 170 |
-| Every PCB form option, 1/2/4/6 layers (price API) | 1,279 | 1,142 (1,268 within 5¢; worst 14¢) | 1,279 |
-| Assembly totals (Economic + Standard) | 118 | 109 (the other 9 are 1¢ off) | 118 |
-| Assembly line items (fees, excluding the board) | 814 | 812 (2 are 1¢ off) | |
-| The board's price inside those assembly orders | 121 | 118 | 121 |
+| Bare PCB totals (quote page and its price API) | 277 | 277 | |
+| Every PCB form option, 1/2/4/6 layers (price API) | 1,279 | 1,279 | |
+| Assembly totals (Economic + Standard) | 118 | 105 | 1-4¢ |
+| Assembly line items (fees, excluding the board) | 814 | 799 | up to 4¢ |
+| The board's price inside those assembly orders | 121 | 121 | |
+
+JLC changes its prices. A quote is compared with the rates of its day: `[[superseded]]` rows at the end of
+`params.toml` keep the ones that have changed since, such as the 5-board promo ($4 until December 2026, now $2).
 
 **Bare PCB (FR-4, 1/2/4/6 layers).** The model reproduces JLC's structure:
 
-- Promo prices: qty 5 and 10, boards up to 102x102; the 4L qty-10 promo is $8 only up to about
-  51x51. Orders of 2–4 boards (assembly only) pay the 5-piece price. Panelized orders never get it.
+- Promo prices: qty 5 and 10, boards up to 102x102. 1L/2L $2 and $5; 4L $2 and $8 up to about 52x52
+  and 51x51, $8 and $14 above; 6L $32 and $47. Orders of 2–4 boards (assembly only) pay the 5-piece
+  price. Panelized orders never get it.
 - A small-batch and a production regime picked by qty. 1L/2L switch at 40, 4L at 75 (6L assumed 75).
   Each regime has its own engineering fee and $/m² rate; the board line is rounded up to $0.10.
 - Film on production orders; e-test on production 4L/6L orders ("Flying Probe Fully Test" is
   forced there), and on 1L/2L orders when the full test is on (castellated boards, and every board
   going to assembly). Otherwise 2L production orders get the free random test and 1L none.
-- The large-board fee above 0.065 m² per board or panel, and edge rounding under 30 mm.
+- The large-board fee above 0.065 m² per board or panel, the fee for a side of 600 mm or more ($30.08,
+  plus $15.04 per m² on production orders), and edge rounding under 30 mm.
 - The auto "confirm production file" fee once a bare-PCB order passes $300.
 - Every option on the quote form, measured on 17 sizes/quantities across 1/2/4/6 layers
   (`observations/pcb-options-2026-12-11.toml`). Most are `fixed + per m²` of the order, in
@@ -187,7 +194,7 @@ Checked against real JLC quotes captured on 2026-12-08..11 (`observations/`):
   | Field | Values (default first) | Notes |
   |---|---|---|
   | `thickness` | 1.6, 0.4 .. 2.0 | 0.4/0.6/2.0 raise the engineering fee and/or board rate, break the promo |
-  | `color`, `silk_color` | green, purple, red, yellow, blue, white, black; white/black | 2L: free (red/yellow +$16.60 on production orders); 4L +$5..8; 6L +$33.10 |
+  | `color`, `silk_color` | green, purple, red, yellow, blue, white, black; white/black | 1L: white/black +$16.60, others +$33.10; 2L: free (red/yellow +$16.60 on production orders); 4L: +$5..8 (red/yellow +$16.60 on production orders); 6L: +$33.10 |
   | `finish` | hasl_leaded, hasl_lead_free, enig, osp | |
   | `outer_copper_oz`, `inner_copper_oz` | 1, 2, 2.5, 3.5, 4.5; 0.5, 1, 2 | 2.5+ oz on 2L only |
   | `via_covering` | tented, untented, plugged, epoxy_filled, copper_paste_filled | plugged is free on 4L, epoxy free on 6L; filled vias add the via-plating line like the form does |
@@ -212,7 +219,11 @@ Checked against real JLC quotes captured on 2026-12-08..11 (`observations/`):
   second setup fee to the assembly ($25.75 Standard). If the BOM covers the whole panel, use
   `panel_x = panel_y = 1` so it is priced once per panel.
 - Not modelled: HDI (blind/buried vias), flex, aluminium and other base materials (JLC quotes
-  them on other forms; `jlcq` warns), build time. 6L production pricing rests on one size.
+  them on other forms; `jlcq` warns), build time. 6L production pricing rests on two sizes.
+- Not modelled either: what JLC charges
+  [after it has reviewed the files](https://jlcpcb.com/help/article/in-what-cases-will-there-be-charged-extra).
+  The page lists keyboard boards ($16.41 + $49.25 per m²) and boards with many slots or
+  large cut-outs, so these can cost more than the form says. 4L+ boards with tracks of 0.076 to 0.089 mm give a warning, because JLC adds 20% to those.
 
 **Assembly (PCBA).** Measured through the assembly page's price API at 2–2000 boards, single and
 double sided, with panels from 1x2 to 8x8:
