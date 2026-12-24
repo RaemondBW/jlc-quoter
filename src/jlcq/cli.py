@@ -228,7 +228,7 @@ def cmd_calibrate(a, p, doc, params_path) -> None:
     print(f"loss {before:.5f} -> {after:.5f}")
     if a.write:
         for k, v in values.items():
-            P.set_(doc, k, round(v, 4))
+            P.set_(doc, k, v)
         P.save(doc, params_path)
         print(f"wrote {params_path}")
     else:
@@ -312,7 +312,7 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("calibrate", help="fit params to recorded quotes")
     s.add_argument("obs", nargs="*", default=["observations"])
     s.add_argument("-f", "--fit", action="append", required=True,
-                   help="param glob, e.g. 'pcb.layers.2.area_tiers.*.rate' (repeatable)")
+                   help="param glob, e.g. 'pcb.layers.2.regimes.*.rate' (repeatable)")
     s.add_argument("--write", action="store_true", help="save fitted values to the params file")
 
     s = sub.add_parser("probe", help="print a bare-PCB probe plan (no gerbers) to fill in from JLC's quote form")

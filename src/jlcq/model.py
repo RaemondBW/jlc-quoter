@@ -26,7 +26,7 @@ class Quote:
 
     @property
     def total(self) -> float:
-        return round(sum(l.amount for l in self.lines), 2)
+        return _round_cents(sum(l.amount for l in self.lines))   # half a cent goes up, as on JLC's page
 
     def items(self) -> dict[str, float]:
         out: dict[str, float] = {}
@@ -215,7 +215,7 @@ def _surcharge(opt: dict, area_m2: float, qty: int, board_fee: float, regime: in
         amount += fb["fixed"]
     if opt.get("round_up") and step:
         amount = _ceil(amount, step)
-    return max(amount, opt.get("min", 0.0)) if amount or opt.get("min") else 0.0
+    return _round_cents(max(amount, opt.get("min", 0.0)))
 
 
 def _option(p: dict, layer_p: dict, group: str, value: str) -> dict | None:
@@ -236,7 +236,7 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
 
     W, H = spec.unit_w_mm, spec.unit_h_mm          # what JLC fabricates: a board or a panel
     billed_board_mm2 = max(W * H, p["pcb"].get("min_board_area_mm2", 0.0))
-    area_m2 = billed_board_mm2 * spec.qty / 1e6
+    area_m2 = round(billed_board_mm2 * spec.qty / 1e6, 4)
 
     # Collect option surcharges first (they can disable the promo).
     opts: list[tuple[str, str, dict]] = []
@@ -258,10 +258,9 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
     pick("silk_color", spec.silk_color.lower(), f"Silkscreen {spec.silk_color}")
     pick("finish", spec.finish, f"Finish {spec.finish}")
     pick("outer_copper_oz", _num_key(spec.outer_copper_oz), f"Outer copper {spec.outer_copper_oz}oz")
-    if spec.layers >= 4:
-        pick("inner_copper_oz", _num_key(spec.inner_copper_oz), f"Inner copper {spec.inner_copper_oz}oz")
+    pick("inner_copper_oz", _num_key(spec.inner_copper_oz), f"Inner copper {spec.inner_copper_oz}oz")
     pick("via_covering", spec.via_covering, f"Vias {spec.via_covering}")
-    if spec.layers >= 2:
+    if spec.layers >= 2 or spec.min_via is not None:
         tier = _via_tier_key(spec)
         pick("min_via", tier, f"Min via hole {tier}mm")
     pick("material", spec.material.lower(), f"Material {spec.material}")
@@ -291,7 +290,9 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
                 q.warnings.append(f"JLC doesn't offer {name.replace('_', ' ')} on {spec.layers}-layer boards")
                 continue
             opts.append((f"opt.{name}", name.replace("_", " ").capitalize(), o))
-    if spec.min_trace_mm < (0.09 if spec.layers >= 4 else 0.1) - 1e-9:
+    if spec.layers >= 4 and 0.076 <= spec.min_trace_mm < 0.09 - 1e-9:
+        q.warnings.append(f"min trace {spec.min_trace_mm} mm: JLC adds 20% to the order at file review, not included here")
+    elif spec.min_trace_mm < (0.09 if spec.layers >= 4 else 0.1) - 1e-9:
         q.warnings.append(f"min trace {spec.min_trace_mm} mm is below JLC's limit "
                           f"({0.09 if spec.layers >= 4 else 0.1} mm on {spec.layers}-layer boards)")
     if spec.base_material.lower() not in ("fr4", "fr-4"):
@@ -342,15 +343,16 @@ def quote_pcb(spec: PcbSpec, p: dict) -> Quote:
         if spec.designs > 1:
             q.add("designs", "Extra designs", (spec.designs - 1) * pcb["designs"]["per_extra_design"])
 
-    # Large boards: fixed + per board, interpolated by single-board area.
     bb = pcb.get("big_board")
     if bb and billed_board_mm2 / 1e6 > bb["above_m2"]:
         a = billed_board_mm2 / 1e6
-        fixed = tier_rate([{"x": t["area_m2"], "rate": t["fixed"]} for t in bb["points"]], a, "x", "linear")
-        per = tier_rate([{"x": t["area_m2"], "rate": t["per_board"]} for t in bb["points"]], a, "x", "linear")
-        fee = fixed + per * spec.qty
+        fee = bb["rate"] * (a - bb["above_m2"]) * (bb["base_m2"] + a * spec.qty)
         fee = _ceil(fee, step) if bb.get("round_up") else round(fee, 2)
         q.add("big_board", "Large board fee", fee, f"{a:.4f} m^2 per board")
+    ls = pcb.get("long_side")
+    if ls and max(W, H) >= ls["from_mm"]:
+        q.add("long_side", "Long board fee", _surcharge(ls, area_m2, spec.qty, board_fee, regime_idx, 0.01),
+              f"side {max(W, H):g} mm")
 
     # Edge rounding / deburring on small boards, by shortest side.
     short = min(W, H)
@@ -447,8 +449,10 @@ class PcbaSpec:
     flex: bool = False
     board_area_cm2: float = 0.0     # one board; filled from the PCB spec
     panel_boards: int = 1           # boards per panel (JLC counts some fees per panel)
-    array_area_cm2: float = 0.0     # one panel without rails; 0 = board_area_cm2 * panel_boards
-    panel_area_cm2: float = 0.0     # one panel with rails (packing); 0 = unit_area_cm2
+    array_area_cm2: float = 0.0     # one panel as JLC counts it; 0 = board_area_cm2 * panel_boards
+    pcb: PcbSpec = field(default_factory=PcbSpec)   # the board, for fixtures
+    depanel: bool = False           # "Depanel boards & edge rail before delivery"
+    baking: bool = False            # "Bake Components" (moisture-sensitive parts, MSL 5 and up)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "PcbaSpec":
@@ -466,13 +470,12 @@ class PcbaSpec:
 
 def pcba_defaults_from_pcb(a: dict, pcb: PcbSpec) -> dict:
     """Fill the PcbaSpec fields that follow from the PCB (sizes, panel) into a dict."""
-    a = dict(a)
+    a = {**a, "pcb": pcb}
     a.setdefault("board_area_cm2", pcb.single_board_mm2 / 100)
     a.setdefault("panel_boards", pcb.boards_per_panel)
     a.setdefault("designs", pcb.designs)    # [measured] each extra design adds a setup fee
     if pcb.panel != "none":
-        a.setdefault("array_area_cm2", pcb.array_w_mm * pcb.array_h_mm / 100)
-        a.setdefault("panel_area_cm2", pcb.unit_w_mm * pcb.unit_h_mm / 100)
+        a.setdefault("array_area_cm2", pcb.unit_w_mm * pcb.unit_h_mm / 100)
     return a
 
 
@@ -520,16 +523,12 @@ def _assembly_core(s: PcbaSpec, p: dict, tier: str) -> Quote:
     # The tier rate is picked by all joints placed, attrition parts included.
     smt_n = s.smt_joints * s.qty + s.extra_smt_joints
     smt = _tiered_cost(t["smt_tiers"], smt_n)
-    if t.get("single_board_min") and s.smt_joints:
-        smt_floor = t["single_board_min"] * s.qty
-        if smt < smt_floor:
-            q.add("single_board", "Single-board assembly surcharge", smt_floor - smt)
     q.add("smt", "SMT assembly", smt, f"{smt_n} joints")
 
     if s.tht_joints:
         tht_n = s.tht_joints * s.qty + s.extra_tht_joints
         q.add("hand_labor", "Hand-soldering labor", c["hand_solder_labor"])
-        q.add("manual", "Manual assembly", round(_tiered_cost(c["manual_tiers"], tht_n), 2), f"{tht_n} joints")
+        q.add("manual", "Manual assembly", _round_cents(_tiered_cost(c["manual_tiers"], tht_n)), f"{tht_n} joints")
     if s.pre_reflow_joints:
         q.add("pre_reflow", "Pre-reflow soldering", s.pre_reflow_joints * s.qty * c["pre_reflow_per_joint"])
 
@@ -539,32 +538,51 @@ def _assembly_core(s: PcbaSpec, p: dict, tier: str) -> Quote:
         + s.unique_preferred * t["feeder_preferred"]
     )
     q.add("feeder", "Feeder loading", feeder)
+    if t.get("single_board_min") and s.smt_joints:
+        q.add("single_board", "Single board assembly surcharge",
+              max(0.0, t["single_board_min"] * s.units - setup - feeder - smt), f"${t['single_board_min']} per board")
 
-    if t["packing_fixed"] or t["packing_per_cm2"]:
-        # [measured] Standard 1x2 V-cut panel with 5 mm rails: the whole panel, rails included
-        total_cm2 = (s.panel_area_cm2 or s.unit_area_cm2) * s.units
-        q.add("packing", "Packing", _floor_cents(t["packing_fixed"] + t["packing_per_cm2"] * total_cm2))
+    if t["packing_fixed"] or t["packing_per_m2"]:
+        # one board or array to 4 decimals of m^2 (that rounding rests on one panel of 102x102)
+        m2 = _ceil(round(s.unit_area_cm2 / 1e4, 4) * s.units, 0.01)
+        q.add("packing", "Packing", _floor_cents(t["packing_fixed"] + t["packing_per_m2"] * m2))
     if s.unit_area_cm2 > c["large_size_cm2"]:
         q.add("large_size", "Large size", c["large_size_fee"], f"{s.unit_area_cm2:.0f} cm^2 per panel/board")
-    if s.confirm_placement:
-        q.add("confirm", "Confirm parts placement", c["confirm_placement"])
-    nitrogen = s.nitrogen if s.nitrogen is not None else s.tier == "economic"
-    if nitrogen and (n2 := c.get("nitrogen_reflow")):
-        q.add("nitrogen", "Nitrogen reflow soldering",
-              round(n2.get("fixed", 0.0) + n2.get("per_unit", 0.0) * s.units + n2.get("per_joint", 0.0) * smt_n, 2))
     if s.xray_components:
         n = s.xray_components * s.qty
         q.add("xray", "X-ray inspection", _tiered_cost(c["xray_tiers"], n), f"{n} components")
     when = t.get("fixture_when", "always")
-    if t.get("fixtures") and (when == "always" or (when == "double" and double) or (when == "tht" and s.tht_joints)
-                                 or (when == "double_tht" and double and s.tht_joints)):
+    if t.get("fixtures") and (s.flex or s.pcb.thickness <= t.get("fixture_max_thickness", 0.0) + 1e-9
+                              or when == "always" or (when == "double" and double)
+                              or (when == "tht" and s.tht_joints)
+                              or (when == "double_tht" and double and s.tht_joints)):
         count = 0
         for row in sorted(c["fixture_rigid"], key=lambda r: r["from"]):
-            if s.qty >= row["from"]:
+            if s.units >= row["from"]:
                 count = row["count"]
+        if s.flex and double:
+            count *= 2                      # [guess]
         price = c["fixture_price_flex"] if s.flex else c["fixture_price_rigid"]
         q.add("fixtures", "Fixtures", _round_cents(count * price), f"{count} x ${price}")
     return q
+
+
+def _add_services(q: Quote, s: PcbaSpec, p: dict) -> None:
+    """Paid extras."""
+    c = p["pcba"]["common"]
+    if s.confirm_placement:
+        q.add("confirm", "Confirm parts placement", c["confirm_placement"])
+    if s.nitrogen if s.nitrogen is not None else s.tier == "economic":
+        n2 = p["pcba"][s.tier]["nitrogen_reflow"]
+        sides = s.sides if s.tier == "standard" else 1
+        q.add("nitrogen", "Nitrogen reflow soldering", _round_cents(n2["fixed"] + n2["per_unit"] * s.units * sides))
+    if s.depanel:
+        d = c["depanel"]
+        more = max(0, s.panel_boards - d["boards_included"]) * d["per_extra_board"]
+        q.add("depanel", "Depaneling", _round_cents(d["fixed"] + s.units * (d["per_unit"] + more)),
+              "JLC charges it after the review")
+    if s.baking:
+        q.add("baking", "Component baking", c["baking"], "JLC charges it after the review")
 
 
 def quote_pcba(s: PcbaSpec, p: dict) -> Quote:
@@ -578,5 +596,6 @@ def quote_pcba(s: PcbaSpec, p: dict) -> Quote:
         need = p["pcba"]["standard"]["handling_min_gap"]
         if need and gap < need:
             q.add("handling", "Handling fee", need - gap, "std/econ minimum gap")
-    q.add("parts", "Components", round(s.parts_cost, 2))   # JLC rounds the line to cents
+    _add_services(q, s, p)
+    q.add("parts", "Components", _round_cents(s.parts_cost))   # JLC rounds the line to cents
     return q

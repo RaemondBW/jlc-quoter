@@ -83,8 +83,8 @@ def test_agent_missing_price_and_comparison(ws):
     from jlcq.reports import analyze
     example = analyze(ws, {"example": True})
     finish = next(r for r in example["switches"] if r["key"] == "finish")
-    assert finish["delta"] == 12.50
-    assert finish["options"][0]["total"] == 82.13
+    assert finish["delta"] == 12.40
+    assert finish["options"][0]["total"] == 82.23
     board = Path(__file__).parent / "data/plain2-gerbers.zip"
     files = {"gerbers": b64encode(board.read_bytes()), "bom": b64encode(b"part,qty\nunknown,1\n")}
     q = analyze(ws, dict(files=files))
