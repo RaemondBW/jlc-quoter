@@ -4,6 +4,8 @@ import re
 import pytest
 
 from gerber_text import board, flash, gerber, line  # noqa: F401 (board is a fixture)
+from jlcq.detect import detect, pcb_fields
+from jlcq.gerber import Board
 from jlcq.gerbers import parse_excellon
 
 VIAS = [(10 + 3 * i, 20) for i in range(5)]
@@ -68,3 +70,27 @@ def test_drill_file_without_tool_sizes(board):
     rep = board(drl=re.sub(r"T1C.*\n", "", excellon([("", 0.3, VIAS)])))
     assert any("b.drl: no tool sizes" in w and "set pcb.min_via" in w for w in rep.warnings)
     assert not board(drl=excellon([])).warnings                             # KiCad writes empty files too
+
+
+@pytest.mark.parametrize("name", ["b.drl", "b-2025-12.drl", "ctrl_1_2.drl", "sensor-1-2.txt", "drill_1_16.xln"])
+def test_numbers_in_drill_file_names(board, name):
+    rep = board({name: excellon([("", 0.2, VIAS)])})
+    assert drill_facts(rep) == ("0.2", 5, 5, "fr4") and not rep.warnings
+
+
+@pytest.mark.parametrize("drl", [{"b-1-2.drl": ""}, {"b_2_3.txt": ""}, {"b-blind.drl": ""},
+                                 {"b.drl": "Plated,1,2,PTH"}, {"b.drl": "Plated,1,4,Blind"}], ids=str)
+def test_blind_vias_on_four_layers(board, drl):
+    (name, function), = drl.items()
+    text = excellon([("", 0.2, VIAS)])
+    rep = board({name: x2(function, text) if function else text}, g1=gerber("", "C,0.1"), g2=gerber("", "C,0.1"))
+    assert rep.fields["base_material"] == "hdi"
+
+
+@pytest.mark.parametrize("layers", [1, 2, 4, 6])
+def test_probe_boards_are_plain_boards(tmp_path, layers):
+    path, = Board("probe", 60, 40, layers).write(tmp_path)
+    rep = detect([path])
+    assert {k: pcb_fields(rep)[k] for k in ("size", "layers", "base_material")} == dict(
+        size="60x40", layers=layers, base_material="fr4")
+    assert not any("HDI" in w for w in rep.warnings)
