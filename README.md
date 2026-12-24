@@ -135,7 +135,8 @@ Use a ZIP or folder containing the copper, outline, mask, paste and drill files.
 A KiCad board also works in place of the ZIP. No TOML is required. The first run
 can query part numbers for prices and assembly data. Design files stay local.
 `--offline` uses cached parts and explicit BOM prices. Missing prices produce a
-partial total and suppress incomplete price-break rows.
+partial total and suppress incomplete price-break rows. Warnings for all
+quantities are printed once below the table.
 
 Use a BOM of the parts you want assembled. Repeated part codes share price breaks,
 purchase minimums and spares. A `DNP` column with `1`, `yes`, `true`, `x` or `DNP`
