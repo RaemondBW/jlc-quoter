@@ -81,8 +81,17 @@ class Workspace:
                 pcb.update(panel_x=1, panel_y=1)
                 warnings.append("Assuming the BOM covers the entire customer panel. Quantity counts panels.")
             warnings.extend(report.warnings)
-            warnings.append("Defaults for missing fields: " + ", ".join(
-                f.key.replace("_", " ") for f in report.findings if f.source == "default"))
+            defaults = [f.key.replace("_", " ") for f in report.findings if f.source == "default"]
+            if defaults:
+                warnings.append("Defaults for missing fields: " + ", ".join(defaults))
+            for key, value in pcb.items():
+                choices = self.schema["choices"].get(key)
+                # Nothing can stand in for a layer count, so validate() still refuses an unknown one.
+                if choices and value not in choices and key not in ("layers", "base_material"):
+                    pcb[key] = self.schema["pcb"][key]
+                    sources[key] = "Assumed"
+                    warnings.append(f"JLC has no {key.replace('_', ' ')} {value}. Assuming "
+                                    f"{str(pcb[key]).lower()} until you choose the option you will order.")
         elif "bom" in files:
             warnings.append("BOM only. Check the board dimensions and fabrication settings.")
             pcb["finish"] = "hasl_lead_free"

@@ -30,7 +30,7 @@ def _detect_files(paths: list[Path]):
     return detect(paths)
 
 
-def _detected_pcb(pcb_d: dict, a_d: dict, job_dir: Path, cache) -> tuple[dict, list[str]]:
+def _detected_pcb(pcb_d: dict, a_d: dict, job_dir: Path, p: dict, cache) -> tuple[dict, list[str]]:
     """Fill [pcb] keys the job doesn't set from pcb.design / pcb.gerbers (or the pcba ones).
     Keys set in the job win."""
     from .detect import pcb_fields
@@ -51,6 +51,13 @@ def _detected_pcb(pcb_d: dict, a_d: dict, job_dir: Path, cache) -> tuple[dict, l
     found = pcb_fields(rep)
     if "size" not in found and "size" not in pcb_d and not {"width_mm", "height_mm"} <= pcb_d.keys():
         raise ValueError("No board dimensions detected. Set pcb.size or include the outline.")
+    other = []
+    for key in ("color", "silk_color"):
+        default = getattr(PcbSpec, key)
+        if key not in pcb_d and found.get(key, default) not in p["pcb"]["options"][key]:
+            other.append(f"JLC has no {key.replace('_', ' ')} {found[key]}. Assuming {default}. Set pcb.{key} to the one you "
+                         "will order.")
+            found[key] = default
     if a_d.get("bom") and any(f.key == "finish" and f.source == "default" for f in rep.findings):
         found["finish"] = "hasl_lead_free"
     filled = {k: v for k, v in found.items() if k not in pcb_d}
@@ -67,7 +74,7 @@ def _detected_pcb(pcb_d: dict, a_d: dict, job_dir: Path, cache) -> tuple[dict, l
         notes.append("Assumed defaults (absent from files): " + ", ".join(defaults))
     if "min_via" in filled and float(filled["min_via"]) < .3:
         notes.append("Pricing the detected via tier. A quote left at the form default may omit this surcharge.")
-    notes += rep.warnings
+    notes += other + rep.warnings
     return {**filled, **pcb_d}, notes
 
 
@@ -82,7 +89,7 @@ def _job_quotes(job: dict, job_dir: Path, p: dict, qty: int | None, db: PartDB |
     design = a_d.get("design") or pcb_d.get("design")
     gerbers = a_d.get("gerbers") or pcb_d.get("gerbers")
     panel_auto = not ("panel_x" in pcb_d or "panel_y" in pcb_d)
-    pcb_d, detect_notes = _detected_pcb(pcb_d, a_d, job_dir, cache)
+    pcb_d, detect_notes = _detected_pcb(pcb_d, a_d, job_dir, p, cache)
     if a_d.get("bom") and panel_auto and pcb_d.get("panel") == "customer" and pcb_d.get("panel_x", 1) > 1:
         detect_notes.append("Assuming the BOM and CPL cover the full customer panel. Quantity counts panels. "
                             "For a single-board BOM set pcb.panel_x and pcb.panel_y.")

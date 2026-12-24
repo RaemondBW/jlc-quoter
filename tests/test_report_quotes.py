@@ -1,11 +1,13 @@
 """What a report quotes: ordered quantities, options JLC lacks and saved warnings."""
 import json
+from base64 import b64encode
 from pathlib import Path
 
 import pytest
 
 from jlcq import cli, params
 from jlcq.jobs import _job_quotes
+from jlcq.reports import analyze, reprice
 from jlcq.web import Workspace
 
 DATA = Path(__file__).parent / "data"
@@ -45,3 +47,26 @@ def test_assembly_order_rounds_up_to_sold_quantity(ws):
     assert q["total"] == round(pcb.total + aq.total, 2) and q["count"] == 120
     assert any("covers 150 for 120" in w for w in q["warnings"])
     assert ws.calculate(dict(data, enabled=False))["count"] == 120
+
+
+def test_detected_values_jlc_lacks_are_priced_as_default(ws):
+    board = (DATA / "feat4.kicad_pcb").read_text()
+    q = analyze(ws, dict(files={"design": b64encode(board.encode())}))
+    assert not any(w.startswith("Defaults for missing fields") for w in q["warnings"])
+    for old, new in (('(color "Black")', '(color "#2D3E50FF")'), ('(color "White")', '(color "Yellow")'),
+                     ('(thickness 0.035)', '(thickness 0.105)')):
+        assert old in board
+        board = board.replace(old, new)
+    q = analyze(ws, dict(files={"design": b64encode(board.encode())}))
+    for key, value, default in (("color", "#2d3e50ff", "green"), ("silk_color", "yellow", "white"),
+                                ("inner_copper_oz", 3.5, 0.5)):
+        assert q["settings"][key] == default and q["sources"][key] == "Assumed"
+        assert any(w.startswith(f"JLC has no {key.replace('_', ' ')} {value}") for w in q["warnings"])
+    chosen = reprice(ws, {"color": "black"})["warnings"]    # the note stays, so it must stay true
+    assert any(w.startswith("JLC has no color") and w.endswith("until you choose the option you will order.") for w in chosen)
+    with pytest.raises(ValueError, match="Unsupported color"):
+        ws.calculate(dict(ws.baseline, pcb=dict(q["settings"], color="#2d3e50ff")))
+    (ws.root / "b.kicad_pcb").write_text(board)                                       # the command line does the same
+    spec, pq, *_ = _job_quotes({"pcb": {"design": "b.kicad_pcb"}}, ws.root, ws.params, None)
+    assert (spec.color, spec.silk_color) == ("green", "white")
+    assert sum(w.startswith(("JLC has no color #2d3e50ff", "JLC has no silk color yellow")) for w in pq.warnings) == 2
