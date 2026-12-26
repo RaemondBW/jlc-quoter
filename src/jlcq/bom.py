@@ -27,7 +27,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .parts import PartDB, guess_joints
+from .parts import PartDB, day, guess_joints
 from .placements import read_cpl, infer_pads
 
 LCSC_COLS = ("lcsc", "lcsc part #", "lcsc part", "lcsc part number", "jlcpcb part #", "jlc part #", "part")
@@ -47,6 +47,7 @@ class BomLine:
     price_from: str          # bom | lcsc | jlc | none
     joints_from: str = ""
     refs: list[str] = field(default_factory=list)
+    in_library: bool = True  # False: JLC may refuse to assemble it
 
 
 @dataclass
@@ -176,6 +177,7 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
     seen: set[str] = set()
     sides: set[str] = set()
     smt_sides: set[str] = set()
+    expired: dict[str, float] = {}
     with open(path, newline="", encoding="utf-8-sig") as f:
         rows = [{(k or "").strip().lower(): (v or "").strip() for k, v in r.items()} for r in csv.DictReader(f)]
 
@@ -190,9 +192,15 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
         part_sides.update(placements[ref].side if ref in placements else side for ref, side in entries)
         info = db.get(code) if (db and code) else None
         if info and info.errors:
-            errs = [e for e in info.errors if not (info.jlc_detail and e.startswith("LCSC: not found"))]
+            errs = [e for e in info.errors if not (info.jlc_detail and e.startswith("LCSC: not found"))
+                    and not e.startswith("JLC library: not found")]
             if errs:
                 st.warnings.append(f"{code}: " + "; ".join(errs))
+        if info and not info.in_library:
+            st.warnings.append(f"{code}: not in JLC's assembly library according to jlcsearch, so JLC may refuse to "
+                               "place it even if its parts page shows stock. Check it on the order form or replace it.")
+        if info and db.expired(info):
+            expired[code] = info.fetched_at
 
         kind = (r.get("type") or (info.type if info else "") or "").lower()
         if not kind:
@@ -284,12 +292,22 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
             frm = "jlc" if (source == "jlc" and info.jlc_price is not None) or not info.ladder else "lcsc"
         else:
             unit, frm = 0.0, "none"
-            st.warnings.append(f"{part}: no price (add unit_price or an LCSC number)")
+            if info:
+                st.warnings.append(f"{part}: no price found (add unit_price)")
+            elif re.fullmatch(r"C\d+", code):
+                st.warnings.append(f"{part}: no cached part data. Look it up online with 'jlcq parts {part}' "
+                                   "or add unit_price")
+            else:
+                st.warnings.append(f"{part}: no price (add unit_price or an LCSC number)")
         cost = buy * unit
         st.parts_cost += cost
         desc = (info.description if info else "") or r.get("comment", "")
-        st.lines.append(BomLine(part, desc, kind, mount, qty, joints, buy, unit, cost, frm, origin, refs))
+        st.lines.append(BomLine(part, desc, kind, mount, qty, joints, buy, unit, cost, frm, origin, refs,
+                                in_library=info is None or info.in_library))
 
+    if expired:
+        st.warnings.append(f"Cached part data older than {db.ttl / 86400:g} days (oldest {day(min(expired.values()))}). "
+                           f"Prices and stock may have changed. Update it online with 'jlcq parts {' '.join(expired)}'")
     st.sides = 2 if {"top", "bottom"} <= sides else 1
     st.stencil_sides = 2 if {"top", "bottom"} <= smt_sides else 1
     st.parts_cost = round(st.parts_cost, 4)

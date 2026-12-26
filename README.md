@@ -76,7 +76,7 @@ The command prints JSON and writes a standalone HTML file with no production
 files embedded. Treat the report as sensitive. It includes board geometry,
 part identifiers, prices and warnings. Standalone reports support one change
 at a time. Reset to compare another choice.
-Use `report_path` to show the report. Review `status`, `missing_prices`,
+Use `report_path` to show the report. Review `status`, `missing_prices`, `not_in_library`,
 `sources`, `warnings` and `switches` before summarizing it. The CLI reads
 cached prices by default. Add `--lookup` to query external catalogs with part
 numbers. Missing prices yield a partial subtotal.
@@ -125,6 +125,7 @@ full estimate partial. Unknown inventory stays in the reduced estimate and
 is flagged. Check the hand-solder list for quantities and references.
 
 You can drop a local `parts.json` from the CLI cache alongside the boards.
+Empty fields in a cached record do not replace online data.
 Only matching BOM entries are included in the report. Inventory with a
 timestamp expires after 72 hours. Browser estimates include dated JLC data
 for C18212911 and C356849, including Standard-only and X-ray flags. These
@@ -389,11 +390,15 @@ C431540 = 7        # MSK12C02 slide switch
 ```
 
 JLC won't place a part it has no stock of; the quote still counts it and prints a warning.
+A part that jlcsearch does not list is still priced, and named under the order total and in the
+report: JLC may refuse to place it even if its page shows stock, so check it on the order form.
 
-Results are cached in `.jlcq-cache/parts.json` for 14 days, so repeat quotes work offline.
-Use `--offline` to stay off the network and `--refresh` to re-fetch. Requests run one
-at a time with a pause between them. `params.toml` `[pcba.parts]` chooses between LCSC
-ladder prices (default) and JLC's flat library price. Record JLC's real component total
+Results are cached in `.jlcq-cache/parts.json` for 14 days, so repeat quotes work offline. A source
+that didn't answer is asked again on the next run, and what is already cached from it is kept.
+Use `--offline` to stay off the network (data older than 14 days gives a warning) and `--refresh`
+to re-fetch. Requests run one
+at a time with a pause between them. `price_source` in `params.toml` `[pcba.parts]` chooses
+between JLC's own price ladder (default) and LCSC's. Record JLC's real component total
 as `observed.parts` to see which one matches better.
 
 Pass `cpl = "x_cpl.csv"` in a job (or `--cpl` to `jlcq bom`) to detect bottom-side parts.
