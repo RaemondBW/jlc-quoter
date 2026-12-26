@@ -83,8 +83,8 @@ def test_agent_missing_price_and_comparison(ws):
     from jlcq.reports import analyze
     example = analyze(ws, {"example": True})
     finish = next(r for r in example["switches"] if r["key"] == "finish")
-    assert finish["delta"] == 12.50
-    assert finish["options"][0]["total"] == 82.13
+    assert finish["delta"] == 2.00
+    assert finish["options"][0]["total"] == round(example["total"] - 2, 2)
     board = Path(__file__).parent / "data/plain2-gerbers.zip"
     files = {"gerbers": b64encode(board.read_bytes()), "bom": b64encode(b"part,qty\nunknown,1\n")}
     q = analyze(ws, dict(files=files))
@@ -117,8 +117,18 @@ def test_upload_infers_counts_and_reprices_after_cleanup(ws):
 
 
 def test_demo_parts_reconcile(ws):
-    from jlcq.reports import analyze
+    from jlcq.reports import analyze, reprice
     q = analyze(ws, {"example": True})
-    assert len(q["parts"]) == 12
-    assert sum(p["cost"] for p in q["parts"]) == pytest.approx(36.50)
-    assert q["artwork"]["pads"] and q["artwork"]["tracks"]
+    assert q["name"] == "Sweep split keyboard"
+    assert q["settings"]["designs"] == 2 and q["count"] == 10
+    assert q["tier"] == "standard" and not q["incomplete"]
+    assert len(q["parts"]) == 23 and sum(p["per_board"] for p in q["parts"]) == 174
+    assert all(p["price_from"] == "lcsc" and p["joints_from"] == "file" for p in q["parts"])
+    assert len(q["artwork"]["pads"]) == 846 and len(q["artwork"]["vias"]) == 305
+    assert sum(p["cost"] for p in q["parts"]) == pytest.approx(132.18, abs=0.005)
+    assert next(p["buy"] for p in q["parts"] if p["part"] == "C1555") == 100
+    for qty, expected in [(10, 1.0102), (25, .9276)]:
+        order = reprice(ws, {"qty": qty})
+        cpu = next(p for p in order["parts"] if p["part"] == "C2040")
+        assert cpu["buy"] == 2 * qty and cpu["unit"] == expected
+        assert order["total"] == q["breaks"][qty]

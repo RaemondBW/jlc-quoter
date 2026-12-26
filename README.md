@@ -19,6 +19,20 @@ uv run jlcq detect gerbers.zip                             # ... or off the gerb
 
 ## Trace design reports
 
+The demo uses [waffle87’s Sweep split keyboard](https://github.com/waffle87/sweep/tree/62c8d073c93947a84e81b1c8b9742dee068c6c29/production)
+under the [Solderpad Hardware License](src/jlcq/sweep/LICENSE). It includes
+the original BOM and placements, plus geometry and pad counts extracted
+from the production Gerbers. One panel contains both halves. The estimate
+covers the production BOM only, excluding key switches, displays and case.
+
+The [catalog snapshot](src/jlcq/sweep/catalog.json) stores LCSC USD price
+breaks and minimum orders for all 23 parts. Trace uses the purchased quantity
+including spares and minimums. JLC assembly classification, restrictions and
+inventory are separate from LCSC pricing. The combined cost is an estimate,
+not a supplier checkout total. Run `uv run python scripts/refresh_demo.py`
+to regenerate the fixture and review updated prices before publishing.
+
+
 For an AI-assisted quote, open [Trace](https://raemond.com/jlc-quoter/),
 expand **Get a quote with Claude Code or Codex** and copy the prompt.
 Use a session with browser control and access to your Gerber ZIP or KiCad

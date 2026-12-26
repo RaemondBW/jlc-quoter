@@ -16,13 +16,12 @@ def analyze(ws, request):
     if isinstance(qty, bool) or not isinstance(qty, int) or qty < 1:
         raise ValueError("Quantity must be a positive integer.")
     if example:
-        supplied = dict(width_mm=80, height_mm=60, layers=4, finish="enig", min_via="0.3")
         from .demo import populate
-        populate(ws)
-        assembly = {}
-        enabled, warnings = True, []
-        sources = {key: "Example" for key in ws.schema["pcb"]}
-        name = "Orchid controller"
+        board, demo = populate(ws)
+        supplied, assembly = board["pcb"], {"edge_rails": True}
+        enabled, warnings = True, board["warnings"]
+        sources = board["sources"]
+        name = "Sweep split keyboard"
     else:
         files = request.get("files", {})
         if not isinstance(files, dict):
@@ -40,6 +39,8 @@ def analyze(ws, request):
         data["pcba"]["tier"] = request["assembly"]
     ws.baseline = data
     ws.metadata = dict(name=name, example=example, sources=sources, warnings=warnings)
+    if example:
+        ws.metadata["demo"] = demo
     ws.quantities = sorted({5, 10, 25, 50, 100, qty})
     # All BOM reads happen before the upload directory is discarded. Later
     # simulations can reuse the derived purchases for either assembly service.
@@ -85,6 +86,8 @@ def reprice(ws, changes):
     quote["missing_prices"] = [p["part"] for p in quote["parts"] if p["price_from"] == "none"]
     quote.update(name=ws.metadata["name"], example=ws.metadata["example"], settings=data["pcb"],
                  assembly=data["pcba"], sources=ws.metadata["sources"], changes=changes)
+    if ws.metadata["example"]:
+        quote["demo"] = ws.metadata["demo"]
     quote["switches"] = []
     for key in dict.fromkeys(keys):
         section = "pcb" if key in ws.schema["pcb"] else "pcba"

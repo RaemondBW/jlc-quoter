@@ -1,0 +1,7 @@
+Sweep by waffle87, Copyright 2025 jack@pngu.org
+SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
+https://github.com/waffle87/sweep/tree/62c8d073c93947a84e81b1c8b9742dee068c6c29
+The production BOM and placement CSVs are unchanged. Trace derived board.json
+from the production Gerbers, retaining simplified geometry and pad counts.
+The independent supplier snapshot in catalog.json contains LCSC USD price
+tiers and minimums, JLC assembly metadata and JLCSearch classifications.

@@ -50,6 +50,8 @@ def build(dest: Path, runtime: Path):
     with zipfile.ZipFile(dest / "engine.zip", "w", compression=zipfile.ZIP_DEFLATED) as z:
         for module in ("__init__", "jobs", "model", "web", "reports", "demo", "bom", "parts", "pads", "placements", "detect", "gerbers"):
             z.write(SRC / (module + ".py"), "jlcq/" + module + ".py")
+        for name in ("board.json", "catalog.json", "bom.csv", "positions.csv", "NOTICE", "LICENSE", "Apache-2.0.txt"):
+            z.write(SRC / "sweep" / name, "jlcq/sweep/" + name)
         z.write(WEB / "browser_engine.py", "browser_engine.py")
         z.writestr("rates.json", json.dumps(params.plain(params.load())))
 
