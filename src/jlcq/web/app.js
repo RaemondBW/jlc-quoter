@@ -469,6 +469,22 @@ $("files").onsubmit=async event=>{
  }catch(e){$("fileerror").textContent=e.message}
  finally{$("load").disabled=false;$("load").textContent="Create report ↗"}
 };
+const guide=$("aiGuide");
+if(guide){
+ guide.hidden=!!window.savedReport;
+ $("copyPrompt").onclick=async()=>{
+  const prompt=$("aiPrompt"), status=$("promptStatus");
+  try{
+   await navigator.clipboard.writeText(prompt.textContent);
+   status.textContent="Copied. Paste it into your AI session.";
+  }catch{
+   prompt.focus();
+   window.getSelection()?.selectAllChildren(prompt);
+   status.textContent="Select and copy the prompt manually.";
+  }
+ };
+ guide.ontoggle=()=>{$("promptStatus").textContent=""};
+}
 if(window.jlcqReview){
  $("share").hidden=false;
  $("share").onclick=async()=>{

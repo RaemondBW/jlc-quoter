@@ -19,6 +19,12 @@ uv run jlcq detect gerbers.zip                             # ... or off the gerb
 
 ## Trace design reports
 
+For an AI-assisted quote, open [Trace](https://raemond.com/jlc-quoter/),
+expand **Get a quote with Claude Code or ChatGPT** and copy the prompt.
+Use a session with browser control and access to your Gerber ZIP or KiCad
+board. Include BOM and placement CSVs for assembly. The prompt asks the
+assistant to return an interactive link or downloadable HTML report.
+
 Run `uv run jlcq web` and open [Trace](http://127.0.0.1:8765).
 Use **Read design** to select a Gerber ZIP or KiCad board, optional BOM and
 placement CSVs. Uploads start at five boards. Change the batch size later in
