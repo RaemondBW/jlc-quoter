@@ -324,13 +324,15 @@ If `[pcb]` names no files, the `[pcba]` `design` / `gerbers` (used for pad count
    from mask openings, vias inside SMD pads, half holes cut by the board edge (castellated),
    gold fingers (paste-less pads in a row at the edge), copper past the edge (edge plating),
    blind/buried and backdrill drill files. Without X2 attributes this all still works from the
-   geometry (tested on attribute-stripped exports).
+   geometry (tested on attribute-stripped exports). Drill files can be Excellon (separate or merged
+   PTH/NPTH, Altium number formats and unplated sections) or Gerber X2.
 
 What files can't say (outline tolerance, brand, packaging, reports, UL mark, build time) stays
 at JLC's default and is listed. Vias in pads are reported, not priced: JLC's form doesn't require
 filled vias for them, but `jlcq detect` suggests `via_covering = "epoxy_filled"`.
 
-The test boards in `tests/data/` (made by `scripts/make_test_boards.py`) carry every feature.
+The test boards in `tests/data/` (made by `scripts/make_test_boards.py`, which needs KiCad 10's
+`kicad-cli` on PATH or in /Applications) carry every feature.
 
 ## Part data (LCSC + JLC)
 
