@@ -259,14 +259,18 @@ def analyze(path: str | Path, boards: int, params: dict, db: PartDB | None = Non
             if "basic_pct" in att:
                 extra = math.ceil(need * rule["pct"]) + rule["min_extra"]
             else:
+                # big orders: a share of the pieces, rounded down [measured on C25804 (0603) and C1525 (0402)]
+                share = math.floor(round(need * rule["pct"], 6)) if need > rule.get("pct_above", 0) else 0
                 if rule.get("jlc_loss") and info and info.jlc_detail:
                     # JLC's own per-part numbers: spares = lossNumber exactly (0 means none, even
                     # for basic parts [measured]), then at least leastNumber
                     # attrition is per side: a part placed on both sides gets lossNumber twice [measured]
                     extra = (info.jlc_loss or 0) * len(part_sides)
+                    if extra:
+                        extra = max(extra, share)
                     least = info.jlc_least or 1
                 else:
-                    extra = max(rule["min_extra"], math.ceil(round(need * rule["pct"], 6)))
+                    extra = max(rule["min_extra"], share)
         moq = int(float(r["moq"])) if r.get("moq") else (info.moq if info and pcfg.get("apply_lcsc_moq") else 1)
         buy = max(need + extra, moq, least)
         if info and info.jlc_detail and info.jlc_stock is not None and info.jlc_stock < buy:
