@@ -158,9 +158,10 @@ can query part numbers for prices and assembly data. Design files stay local.
 partial total and suppress incomplete price-break rows.
 
 Use a BOM of the parts you want assembled. Repeated part codes share price breaks,
-purchase minimums and spares. A `DNP` column with `1`, `yes`, `true`, `x` or `DNP`
-excludes the whole row. Duplicate designators and inconsistent quantities are
-errors. A missing CPL entry or stock shortage produces a warning and the part
+purchase minimums and spares. A `DNP` column with `1`, `yes`, `y`, `true`,
+`x`, `DNP`, `DNF`, `DNI` or `Do not ...` excludes the whole row. Any other text gives a
+warning and the part is placed. Duplicate BOM designators and inconsistent quantities are
+errors, and so is a BOM designator that the CPL has twice. A missing CPL entry or stock shortage produces a warning and the part
 remains in the estimate. Apply substitutions to the BOM before comparing orders.
 
 - The default quantity is five. If the files omit the finish, assembly quotes
@@ -334,8 +335,10 @@ The test boards in `tests/data/` (made by `scripts/make_test_boards.py`) carry e
 
 ## Part data (LCSC + JLC)
 
-A BOM can be JLC's own format (`Comment,Designator,Footprint,LCSC Part #`) or a minimal
-`part,qty` list. For each LCSC number, jlcq looks up:
+A BOM can be JLC's own format (`Comment,Designator,Footprint,LCSC Part #`), an export from KiCad or
+EasyEDA with an LCSC part column, or a minimal `part,qty` list. Commas, semicolons and tabs work as
+separators, and UTF-8, UTF-16 and Windows-1252 as encodings. KiCad's reference ranges (`R1-R4`) are
+expanded. For each LCSC number, jlcq looks up:
 
 - [LCSC](https://www.lcsc.com): price ladder (USD), stock, package, pin count, through-hole or SMT
 - [jlcsearch](https://jlcsearch.tscircuit.com) (tscircuit's mirror of JLC's parts library):
@@ -396,7 +399,8 @@ at a time with a pause between them. `params.toml` `[pcba.parts]` chooses betwee
 ladder prices (default) and JLC's flat library price. Record JLC's real component total
 as `observed.parts` to see which one matches better.
 
-Pass `cpl = "x_cpl.csv"` in a job (or `--cpl` to `jlcq bom`) to detect bottom-side parts.
+Pass `cpl = "x_cpl.csv"` in a job (or `--cpl` to `jlcq bom`) to detect bottom-side parts. JLC, KiCad
+and Altium placement files are read.
 
 ## Probe boards
 
