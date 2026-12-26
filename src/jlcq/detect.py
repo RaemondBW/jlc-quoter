@@ -797,6 +797,8 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
     n_cu = len(cu)
     if n_cu:
         rep.set("layers", n_cu, src, f"{n_cu} copper layer files")
+    elif "layers" not in rep.spec:
+        rep.warnings.append("no copper layer recognised by its file name or X2 attributes: set pcb.layers")
     soft = next((l.software for l in layers if l.software), "")
     rep.facts["software"] = soft
     outline_layers = [l for l in layers if l.role == "outline"]
@@ -937,7 +939,7 @@ def from_gerbers(path: str | Path, rep: Report) -> None:
                     if not (side in gmask and at(gmask[side], s.x, s.y)):
                         continue
                 lname = "F" if side == "top" else "B"
-                pads.append(dict(ref=s.ref, num=s.pin, type="smd", shape="circle" if s.ap == "C" else "rect",
+                pads.append(dict(ref=s.ref, num=s.pin or "", type="smd", shape="circle" if s.ap == "C" else "rect",
                                  x=s.x, y=s.y, rot=0,
                                  w=s.w, h=s.h, drill=0.0,
                                  layers=[f"{lname}.Cu", f"{lname}.Mask"] + ([f"{lname}.Paste"] if has_paste else []),
