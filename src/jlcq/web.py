@@ -81,8 +81,17 @@ class Workspace:
                 pcb.update(panel_x=1, panel_y=1)
                 warnings.append("Assuming the BOM covers the entire customer panel. Quantity counts panels.")
             warnings.extend(report.warnings)
-            warnings.append("Defaults for missing fields: " + ", ".join(
-                f.key.replace("_", " ") for f in report.findings if f.source == "default"))
+            defaults = [f.key.replace("_", " ") for f in report.findings if f.source == "default"]
+            if defaults:
+                warnings.append("Defaults for missing fields: " + ", ".join(defaults))
+            for key, value in pcb.items():
+                choices = self.schema["choices"].get(key)
+                # Nothing can stand in for a layer count, so validate() still refuses an unknown one.
+                if choices and value not in choices and key not in ("layers", "base_material"):
+                    pcb[key] = self.schema["pcb"][key]
+                    sources[key] = "Assumed"
+                    warnings.append(f"JLC has no {key.replace('_', ' ')} {value}. Assuming "
+                                    f"{str(pcb[key]).lower()} until you choose the option you will order.")
         elif "bom" in files:
             warnings.append("BOM only. Check the board dimensions and fabrication settings.")
             pcb["finish"] = "hasl_lead_free"
@@ -118,6 +127,8 @@ class Workspace:
         enabled = data["enabled"]
         if pcb.get("auto_confirm_file") is None:
             pcb.pop("auto_confirm_file", None)
+        spec = PcbSpec.from_dict(pcb)
+        count = spec.qty * spec.boards_per_panel
         if enabled:
             if pcb.get("flying_probe") is None:
                 pcb.pop("flying_probe", None)
@@ -127,18 +138,21 @@ class Workspace:
                 assembly.update(self.files)
                 pcb["detect"] = False
             else:
-                spec = PcbSpec.from_dict(pcb)
-                assembly["parts_cost"] *= spec.qty * spec.boards_per_panel
+                assembly["parts_cost"] *= count
             if "bom" not in self.files and assembly.get("tier") == "auto":
                 economic = self.params["pcba"]["economic"]
                 standard = (spec.finish not in economic["finishes"] or spec.panel == "jlc"
                             or spec.qty * spec.boards_per_panel > economic["max_qty"] or assembly.get("flex"))
                 assembly["tier"] = "standard" if standard else "economic"
         job = {"pcb": pcb, "pcba": assembly if enabled else {}}
-        spec, pq, aq, stats = _job_quotes(job, self.root, self.params, None, self.db, cache=self.cache)
-        count = spec.qty * spec.boards_per_panel
+        # With the number of boards to assemble, the PCB order is rounded up to a quantity JLC sells.
+        spec, pq, aq, stats = _job_quotes(job, self.root, self.params, count if enabled else None,
+                                          self.db, cache=self.cache)
         total = round(pq.total + (aq.total if aq else 0), 2)
         warnings = pq.warnings + (aq.warnings if aq else []) + (stats.warnings if stats else [])
+        ordered = spec.qty * spec.boards_per_panel
+        if ordered > count:
+            warnings.append(f"JLC sells PCBs in fixed quantities. The price covers {ordered} for {count} assembled.")
         if enabled and not stats and not assembly.get("parts_cost"):
             warnings.append("Component cost is $0. Enter the order's parts cost or import a BOM.")
         return dict(total=total, count=count, pcb=asdict(pq), pcba=asdict(aq) if aq else None,
