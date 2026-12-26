@@ -147,7 +147,7 @@ function layout(){
  if(!report.artwork)return '<p class="foot">No closed board outline found. Include the profile layer or KiCad Edge.Cuts to see the board.</p>';
  return '<div class="flex layoutbar"><div><button data-face="F" aria-pressed="'+(face==="F")+'">Front</button><button data-face="B" aria-pressed="'+(face==="B")+'">Back</button></div><div><button data-zoom="-1" aria-label="Zoom out">−</button><button data-zoom="0">Fit</button><button data-zoom="1" aria-label="Zoom in">+</button></div></div>'+
  (highlight.length?'<button id="clearHighlight">Highlighted · '+esc(highlight.join(", "))+' ×</button>':"")+
- '<div class="viewport"><div style="width:'+zoom*100+'%;max-width:'+zoom*(560*(report.artwork.width+2)/(report.artwork.height+2)+44)+'px;margin:auto">'+drawing()+'</div></div><p class="foot">'+(report.example?"Illustrative layout":"Original file geometry")+' · Outline, outer traces, pads and drills. The preview omits copper pours, part bodies and printed markings. Pricing changes do not reroute the board.</p>';
+ '<div class="viewport"><div style="width:'+zoom*100+'%;max-width:'+zoom*(560*(report.artwork.width+2)/(report.artwork.height+2)+44)+'px;margin:auto">'+drawing()+'</div></div><p class="foot">'+(report.demo?"Sweep · Gerber geometry":report.example?"Illustrative layout":"Original file geometry")+' · Outline, outer traces, pads and drills. The preview omits copper pours, part bodies and printed markings. Pricing changes do not reroute the board.</p>';
 }
 
 function impact(n){
@@ -195,12 +195,14 @@ function parts(){
  if(!report.parts.length)return '<p class="foot">No BOM supplied. Include a BOM CSV to price components and assembly.</p>';
  const rows=report.parts.map((p,i)=>{
   const extra=p.buy-p.per_board*report.count;
+  const source=p.price_from==="lcsc"&&/^C[0-9]+$/.test(p.part)
+   ?`<a target="_blank" rel="noopener noreferrer" href="https://www.lcsc.com/product-detail/${p.part}.html">LCSC ↗</a>`:esc(p.price_from);
   const canFind=p.refs?.some(ref=>report.artwork?.pads.some(pad=>pad[7]===ref));
   return `<tr><td>${canFind?`<button class="locate" data-locate="${i}">${esc(p.part)} ↗</button>`:esc(p.part)}
    <small>${esc(p.desc)} · ${esc(p.type)} · ${esc(p.mount.toUpperCase())}${p.standard_only?" · Standard only":""}${p.xray?" · X-ray":""}</small>
-   <small>${esc(p.refs?.join(", ")||"")} · ${p.stock!=null?esc(p.stock)+" in stock"+(p.stock_checked_at?" as of "+esc(String(p.stock_checked_at).slice(0,10)):"")+" · ":""}${esc(p.joints)} joints via ${esc(p.joints_from)}</small></td>
+   <small>${esc(p.refs?.join(", ")||"")} · ${p.stock!=null?esc(p.stock)+" in JLC stock"+(p.stock_checked_at?" as of "+esc(String(p.stock_checked_at).slice(0,10)):"")+" · ":""}${esc(p.joints)} joints via ${esc(p.joints_from)}</small></td>
    <td>${esc(p.per_board)}</td><td>${extra}</td><td>${esc(p.buy)}</td>
-   <td>${p.price_from==="none"?"—":"$"+p.unit.toFixed(5)}<small>${esc(p.price_from)}</small></td>
+   <td>${p.price_from==="none"?"—":"$"+p.unit.toFixed(5)}<small>${source}</small></td>
    <td>${p.price_from==="none"?"Unpriced":p.cost<.01&&p.cost>0?"$"+p.cost.toFixed(5):money(p.cost)}</td></tr>`;
  }).join("");
  const total=report.pcba.lines.find(l=>l.key==="parts")?.amount||0;
@@ -210,7 +212,7 @@ function parts(){
 }
 function availability(){
  const alt=report.available_assembly, bare=report.bare_pcb;
- if(!alt||!bare||!report.parts.length||report.example)return "";
+ if(!alt||!bare||!report.parts.length||report.example&&!report.demo)return "";
  const missing=alt.hand_solder.map(p=>{
   const why=p.reasons.map(reason=>reason==="unpriced"?"No price":p.stock+" in stock, "+p.required+" needed").join(" · ");
   return `<li><b>${esc(p.part)}</b> · ${esc(p.quantity)} placements · ${esc(why)}<br>${esc(p.refs.join(", "))}</li>`;
@@ -327,6 +329,13 @@ function render(data,update=false){
  $("notice").textContent="";
  $("report").hidden=false;
  $("project").textContent=data.name;
+ $("demoSource").hidden=!data.demo;
+ $("thumb").classList.toggle("sweep",!!data.demo);
+ if(data.demo){
+  const short=data.parts.filter(p=>data.demo.lcsc_stock[p.part]!=null&&data.demo.lcsc_stock[p.part]<p.buy);
+  $("demoSource").innerHTML=`<a href="https://github.com/waffle87/sweep/tree/62c8d073c93947a84e81b1c8b9742dee068c6c29/production" target="_blank" rel="noopener noreferrer">Sweep by waffle87 ↗</a> · Each panel contains both keyboard halves. LCSC prices and minimums from ${esc(data.demo.date)}. Fabrication and assembly are estimates.`+
+   (short.length?` <span class="up">LCSC stock was short for ${esc(short.map(p=>p.part).join(", "))}. JLC assembly stock is separate.</span>`:"");
+ }
  $("status").textContent=window.savedReport?"Shared estimate · One change at a time":data.example?"Example report":data.incomplete?"Partial estimate":"Design report";
  $("spec").textContent=`${p.width_mm} × ${p.height_mm} mm · ${p.layers} layers · ${data.tier?pretty(data.tier)+" assembly":"PCB only"}`;
  $("total").textContent=money(data.total);
