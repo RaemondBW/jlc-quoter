@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n+bDqWK5fiHEPXr3AgXGfM61WTJ5oMjaXzvZ7OpBkY0='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<html lang="en"><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LgU+o5a85ZyUP6rg6VRD85m2iGL+rmzDqKH18gQw2ZE='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trace · Board cost report</title><style>*{box-sizing:border-box}
 :root{--ink:#202c28;--muted:#65726c;--line:#dce0d9;--paper:#f8f8f4;--green:#145e4c;--tint:#e6efe7;--hot:#ac4924;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
@@ -28,6 +28,15 @@ dialog{width:min(470px,94%);background:var(--paper);padding:26px;border:1px soli
 @media(max-width:630px){.identity{padding:23px 0 19px;flex-wrap:wrap}.price{text-align:left}.price #total,.price #each{display:inline-block;margin:3px 8px 0 0}.price .micro{margin-top:6px}#insight{padding:14px;font-size:13px}nav{gap:16px;justify-content:space-between}nav button,.actions button{font-size:12px}.actions{gap:10px}.actions span{display:none}.brand{font-size:21px}#import{padding:8px 10px}.head,.switch{grid-template-columns:1fr .95fr .72fr 15px;gap:6px}.switch .ref,.head:not(.qty) span:nth-child(3){display:none}.head{font-size:10px}.switch,.qtyrow{font-size:12px}.row{font-size:12px;gap:5px}.row .tier{display:none}.detail{padding:12px}.qtyrow,.head.qty{grid-template-columns:.85fr 1fr 1fr 1fr}.row .diff{min-width:59px}.sub{font-size:11px}}
 @media(max-width:630px){.switch{grid-template-columns:1fr .95fr .76fr 15px;row-gap:2px}.switch .ref{display:block;grid-row:2;grid-column:2/5;font-size:11px}.switch .ref:before{content:"vs. "}.switch b{grid-column:3;grid-row:1}.switch:after{grid-column:4;grid-row:1}}
 [hidden]{display:none!important}
+#aiGuide{margin:16px 0 0;border:1px solid var(--line);border-radius:10px;padding:0 16px;font-size:14px}
+#aiGuide summary{padding:12px 0;color:var(--green);font-weight:600}
+#aiGuide ol{margin:2px 0 14px;padding-left:21px}
+#aiGuide li+li{margin-top:6px}
+#aiGuide>p{margin:12px 0 16px}
+.promptBox{padding:15px;border-radius:7px;background:var(--tint)}
+#aiPrompt{color:var(--ink);font-size:14px;overflow-wrap:anywhere;user-select:all}
+.promptBox .flex{margin-top:12px;flex-wrap:wrap;justify-content:flex-start}
+#promptStatus{font-size:13px;color:var(--green)}
 .identity{align-items:center;gap:23px}.title{flex:1;min-width:0}
 #thumb{width:145px;flex:none;transition:transform .2s;filter:drop-shadow(0 4px 4px #1a34282b)}
 #thumb:hover{transform:scale(1.04)}#thumb svg{display:block;width:100%;height:108px}
@@ -91,6 +100,19 @@ td small{display:block;color:var(--muted);font-size:11px}th{font-size:12px;backg
 <div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" fill="none" aria-hidden="true"><g stroke="currentColor" stroke-width="4"><path d="M2 10h12l6-6h14M2 18h16l6-6h10M2 26h20l6-6h6"/></g><circle cx="30" cy="29" r="4" fill="#df6438"/></svg>Trace</div>
 <div class="actions"><button id="share" hidden disabled>Share</button><button id="json" disabled>JSON ↓</button><button id="export" disabled>Export CSV <span>↓</span></button><button id="import">Read design <span>↗</span></button></div>
 </header>
+<details id="aiGuide">
+<summary>Get a quote with Claude Code or ChatGPT</summary>
+<ol>
+<li>Open Claude Code in your PCB project or attach your files in ChatGPT. Use a session that can open websites and interact with them.</li>
+<li>Include a Gerber ZIP or KiCad board. For assembly, add the BOM and placement (CPL) CSVs. Include LCSC part numbers for price lookup.</li>
+<li>Paste the prompt below. Change the quantity if you like.</li>
+</ol>
+<div class="promptBox">
+<p id="aiPrompt" tabindex="0">Use https://raemond.com/jlc-quoter/ to estimate my design for 5 boards. Follow https://raemond.com/jlc-quoter/llms.txt and use the design files I provided. If there’s a BOM, look up LCSC part numbers and compare full assembly, assembly without unavailable or unpriced parts, and bare boards. Flag missing prices and unverified stock. Send me the interactive Trace review link or attach the HTML report. If you can’t run Trace, tell me what access you need.</p>
+<div class="flex"><button type="button" id="copyPrompt" class="primary">Copy prompt</button><span id="promptStatus" role="status"></span></div>
+</div>
+<p>Only share files your AI assistant may access. Online lookup sends part numbers to JLCSearch. Anyone with the review link can see the board layout and prices.</p>
+</details>
 <div id="notice" role="status"></div>
 <div id="batch"></div>
 <section id="report" hidden>
@@ -619,6 +641,22 @@ $("files").onsubmit=async event=>{
  }catch(e){$("fileerror").textContent=e.message}
  finally{$("load").disabled=false;$("load").textContent="Create report ↗"}
 };
+const guide=$("aiGuide");
+if(guide){
+ guide.hidden=!!window.savedReport;
+ $("copyPrompt").onclick=async()=>{
+  const prompt=$("aiPrompt"), status=$("promptStatus");
+  try{
+   await navigator.clipboard.writeText(prompt.textContent);
+   status.textContent="Copied. Paste it into your AI session.";
+  }catch{
+   prompt.focus();
+   window.getSelection()?.selectAllChildren(prompt);
+   status.textContent="Select and copy the prompt manually.";
+  }
+ };
+ guide.ontoggle=()=>{$("promptStatus").textContent=""};
+}
 if(window.jlcqReview){
  $("share").hidden=false;
  $("share").onclick=async()=>{
