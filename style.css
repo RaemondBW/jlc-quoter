@@ -33,8 +33,9 @@ dialog{width:min(470px,94%);background:var(--paper);padding:26px;border:1px soli
 .promptBox{padding:15px;border-radius:7px;background:var(--tint)}
 #aiPrompt{color:var(--ink);font-size:14px;line-height:1.6;overflow-wrap:anywhere;user-select:all}
 .promptActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:12px}
-#copyPrompt{background:var(--ink);color:white;border-radius:7px;padding:9px 15px}
-#copyPrompt:hover{background:var(--green)}
+#copyPrompt{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:44px;padding:10px 17px;background:var(--green);border:1px solid #0d493b;box-shadow:0 2px 0 #0d493b;font-weight:600}
+#copyPrompt:hover{background:#104f40}
+#copyPrompt:active{transform:translateY(2px);box-shadow:none}
 #promptStatus{font-size:13px;color:var(--green)}
 .identity{align-items:center;gap:23px}.title{flex:1;min-width:0}
 #thumb{width:145px;flex:none;transition:transform .2s;filter:drop-shadow(0 4px 4px #1a34282b)}

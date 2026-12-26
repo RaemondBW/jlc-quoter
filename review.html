@@ -36,8 +36,9 @@ dialog{width:min(470px,94%);background:var(--paper);padding:26px;border:1px soli
 .promptBox{padding:15px;border-radius:7px;background:var(--tint)}
 #aiPrompt{color:var(--ink);font-size:14px;line-height:1.6;overflow-wrap:anywhere;user-select:all}
 .promptActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:12px}
-#copyPrompt{background:var(--ink);color:white;border-radius:7px;padding:9px 15px}
-#copyPrompt:hover{background:var(--green)}
+#copyPrompt{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:44px;padding:10px 17px;background:var(--green);border:1px solid #0d493b;box-shadow:0 2px 0 #0d493b;font-weight:600}
+#copyPrompt:hover{background:#104f40}
+#copyPrompt:active{transform:translateY(2px);box-shadow:none}
 #promptStatus{font-size:13px;color:var(--green)}
 .identity{align-items:center;gap:23px}.title{flex:1;min-width:0}
 #thumb{width:145px;flex:none;transition:transform .2s;filter:drop-shadow(0 4px 4px #1a34282b)}
@@ -112,7 +113,12 @@ td small{display:block;color:var(--muted);font-size:11px}th{font-size:12px;backg
 <div class="promptBox">
 <div id="aiPrompt" tabindex="0">Use https://raemond.com/jlc-quoter/ to estimate my design for 5 boards. Follow https://raemond.com/jlc-quoter/llms.txt and use the design files I provided. If there’s a BOM, look up LCSC part numbers and compare full assembly, assembly without unavailable or unpriced parts, and bare boards. Flag missing prices and unverified stock. Send me the interactive Trace review link or attach the HTML report. If you can’t run Trace, tell me what access you need.</div>
 </div>
-<div class="promptActions"><button type="button" id="copyPrompt">Copy prompt</button><span id="promptStatus" role="status"></span></div>
+<div class="promptActions">
+<button type="button" id="copyPrompt" class="primary">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></svg>
+Copy prompt</button>
+<span id="promptStatus" role="status"></span>
+</div>
 <p>Only share files your AI assistant may access. Online lookup sends part numbers to JLCSearch. Anyone with the review link can see the board layout and prices.</p>
 </details>
 <div id="notice" role="status"></div>
