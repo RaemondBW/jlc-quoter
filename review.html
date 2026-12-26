@@ -34,8 +34,10 @@ dialog{width:min(470px,94%);background:var(--paper);padding:26px;border:1px soli
 #aiGuide li+li{margin-top:6px}
 #aiGuide>p{margin:12px 0 16px}
 .promptBox{padding:15px;border-radius:7px;background:var(--tint)}
-#aiPrompt{color:var(--ink);font-size:14px;overflow-wrap:anywhere;user-select:all}
-.promptBox .flex{margin-top:12px;flex-wrap:wrap;justify-content:flex-start}
+#aiPrompt{color:var(--ink);font-size:14px;line-height:1.6;overflow-wrap:anywhere;user-select:all}
+.promptActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:12px}
+#copyPrompt{background:var(--ink);color:white;border-radius:7px;padding:9px 15px}
+#copyPrompt:hover{background:var(--green)}
 #promptStatus{font-size:13px;color:var(--green)}
 .identity{align-items:center;gap:23px}.title{flex:1;min-width:0}
 #thumb{width:145px;flex:none;transition:transform .2s;filter:drop-shadow(0 4px 4px #1a34282b)}
@@ -101,16 +103,16 @@ td small{display:block;color:var(--muted);font-size:11px}th{font-size:12px;backg
 <div class="actions"><button id="share" hidden disabled>Share</button><button id="json" disabled>JSON ↓</button><button id="export" disabled>Export CSV <span>↓</span></button><button id="import">Read design <span>↗</span></button></div>
 </header>
 <details id="aiGuide">
-<summary>Get a quote with Claude Code or ChatGPT</summary>
+<summary>Get a quote with Claude Code or Codex</summary>
 <ol>
-<li>Open Claude Code in your PCB project or attach your files in ChatGPT. Use a session that can open websites and interact with them.</li>
+<li>Open your PCB project in Claude Code or Codex. Use a session with browser access.</li>
 <li>Include a Gerber ZIP or KiCad board. For assembly, add the BOM and placement (CPL) CSVs. Include LCSC part numbers for price lookup.</li>
-<li>Paste the prompt below. Change the quantity if you like.</li>
+<li>Copy the prompt below and paste it into your session. Adjust the quantity as needed.</li>
 </ol>
 <div class="promptBox">
-<p id="aiPrompt" tabindex="0">Use https://raemond.com/jlc-quoter/ to estimate my design for 5 boards. Follow https://raemond.com/jlc-quoter/llms.txt and use the design files I provided. If there’s a BOM, look up LCSC part numbers and compare full assembly, assembly without unavailable or unpriced parts, and bare boards. Flag missing prices and unverified stock. Send me the interactive Trace review link or attach the HTML report. If you can’t run Trace, tell me what access you need.</p>
-<div class="flex"><button type="button" id="copyPrompt" class="primary">Copy prompt</button><span id="promptStatus" role="status"></span></div>
+<div id="aiPrompt" tabindex="0">Use https://raemond.com/jlc-quoter/ to estimate my design for 5 boards. Follow https://raemond.com/jlc-quoter/llms.txt and use the design files I provided. If there’s a BOM, look up LCSC part numbers and compare full assembly, assembly without unavailable or unpriced parts, and bare boards. Flag missing prices and unverified stock. Send me the interactive Trace review link or attach the HTML report. If you can’t run Trace, tell me what access you need.</div>
 </div>
+<div class="promptActions"><button type="button" id="copyPrompt">Copy prompt</button><span id="promptStatus" role="status"></span></div>
 <p>Only share files your AI assistant may access. Online lookup sends part numbers to JLCSearch. Anyone with the review link can see the board layout and prices.</p>
 </details>
 <div id="notice" role="status"></div>
