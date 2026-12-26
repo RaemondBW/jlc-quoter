@@ -38,6 +38,8 @@ def build(dest: Path, runtime: Path):
     for name in ("app.js", "browser.js", "style.css", "llms.txt", "engine-worker.js"):
         shutil.copyfile(WEB / name, dest / name)
     html = (WEB / "index.html").read_text().replace("<!-- browser runtime -->", '<script src="browser.js"></script>')
+    css_version = hashlib.sha256((WEB / "style.css").read_bytes()).hexdigest()[:12]
+    html = html.replace('href="style.css"', f'href="style.css?v={css_version}"')
     html = html.replace("Local workspace", "In-browser workspace").replace(
         "Component prices come from the local parts cache or the BOM.",
         "Online lookup sends only LCSC part numbers to JLCSearch. Stock may be unknown. Optionally add a local parts catalog JSON. BOM prices override catalog prices.")
